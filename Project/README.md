@@ -148,6 +148,8 @@ Project/
 
 ไฟล์ `server/db/schema.sql` — 8 ตาราง ผู้ใช้ 1 คน มีได้หลายรายการในทุกตาราง (1 : N)
 
+![ER Diagram](screenshots/00-erd.png)
+
 | ตาราง | เก็บอะไร | ข้อกำหนดสำคัญ |
 |---|---|---|
 | `users` | ผู้ใช้ บทบาท สถานะ รูปโปรไฟล์ | `username` UNIQUE + CHECK รูปแบบ, `email` UNIQUE, `role` CHECK student/admin, เก็บ `password_hash` (bcrypt) |

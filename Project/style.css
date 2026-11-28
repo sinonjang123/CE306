@@ -456,12 +456,6 @@ main {
   margin: 2px 0;
 }
 
-.hero .acct {
-  color: #aab3c8;
-  font-size: 13px;
-  letter-spacing: 0.05em;
-}
-
 .hero .side {
   display: flex;
   gap: 30px;
@@ -863,10 +857,6 @@ nav button.on .ni {
 
 .hero small {
   color: #d7f7bf;
-}
-
-.hero .acct {
-  color: #e4f6ea;
 }
 
 .hero .side div {

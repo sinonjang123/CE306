@@ -6,12 +6,27 @@
   },
   "auth": {
     "type": "bearer",
-    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
   },
   "variable": [
-    { "key": "baseUrl", "value": "http://localhost:3000/api" },
-    { "key": "token", "value": "" },
-    { "key": "adminToken", "value": "" }
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000/api"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    }
   ],
   "item": [
     {
@@ -31,11 +46,21 @@
             }
           ],
           "request": {
-            "auth": { "type": "noauth" },
+            "auth": {
+              "type": "noauth"
+            },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/auth/login",
-            "body": { "mode": "raw", "raw": "{\n  \"username\": \"student\",\n  \"password\": \"1234\"\n}" }
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"student\",\n  \"password\": \"1234\"\n}"
+            }
           }
         },
         {
@@ -52,30 +77,66 @@
             }
           ],
           "request": {
-            "auth": { "type": "noauth" },
+            "auth": {
+              "type": "noauth"
+            },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/auth/login",
-            "body": { "mode": "raw", "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"admin\"\n}" }
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"admin\"\n}"
+            }
           }
         },
         {
           "name": "Login wrong password → 401",
-          "event": [{ "listen": "test", "script": { "exec": ["pm.test('status 401', () => pm.response.to.have.status(401));"] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
           "request": {
-            "auth": { "type": "noauth" },
+            "auth": {
+              "type": "noauth"
+            },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/auth/login",
-            "body": { "mode": "raw", "raw": "{\n  \"username\": \"student\",\n  \"password\": \"wrong\"\n}" }
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"student\",\n  \"password\": \"wrong\"\n}"
+            }
           }
         },
         {
           "name": "Register",
           "request": {
-            "auth": { "type": "noauth" },
+            "auth": {
+              "type": "noauth"
+            },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/auth/register",
             "body": {
               "mode": "raw",
@@ -83,118 +144,342 @@
             }
           }
         },
-        { "name": "Me", "request": { "method": "GET", "url": "{{baseUrl}}/auth/me" } },
-        { "name": "Logout", "request": { "method": "POST", "url": "{{baseUrl}}/auth/logout" } }
+        {
+          "name": "Me",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/me"
+          }
+        },
+        {
+          "name": "Update profile (nickname)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/me",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nickname\": \"ชายกลาง\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Change password (wrong current → 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"wrong\",\n  \"newPassword\": \"5678\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/logout"
+          }
+        }
       ]
     },
     {
       "name": "Student",
       "item": [
-        { "name": "Finance (ข้อมูลทั้งหมดของฉัน)", "request": { "method": "GET", "url": "{{baseUrl}}/finance" } },
+        {
+          "name": "Finance (ข้อมูลทั้งหมดของฉัน)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/finance"
+          }
+        },
         {
           "name": "List transactions (กรองตามวันที่)",
-          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/transactions?type=expense&from=2026-11-01", "host": ["{{baseUrl}}"], "path": ["transactions"], "query": [{ "key": "type", "value": "expense" }, { "key": "from", "value": "2026-11-01" }] } }
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/transactions?type=expense&from=2026-11-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transactions"
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "expense"
+                },
+                {
+                  "key": "from",
+                  "value": "2026-11-01"
+                }
+              ]
+            }
+          }
         },
         {
           "name": "Create transaction",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/transactions",
-            "body": { "mode": "raw", "raw": "{\n  \"type\": \"expense\",\n  \"category\": \"อื่น ๆ\",\n  \"other\": \"ค่าโทรศัพท์\",\n  \"note\": \"เติมเงินมือถือ\",\n  \"amount\": 100,\n  \"date\": \"2026-11-28\"\n}" }
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"expense\",\n  \"category\": \"อื่น ๆ\",\n  \"other\": \"ค่าโทรศัพท์\",\n  \"note\": \"เติมเงินมือถือ\",\n  \"amount\": 100,\n  \"date\": \"2026-11-28\"\n}"
+            }
           }
         },
-        { "name": "Delete transaction", "request": { "method": "DELETE", "url": "{{baseUrl}}/transactions/1" } },
+        {
+          "name": "Delete transaction",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/transactions/1"
+          }
+        },
         {
           "name": "Set budget",
           "request": {
             "method": "PUT",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/budgets/อาหาร",
-            "body": { "mode": "raw", "raw": "{\n  \"amount\": 3500,\n  \"note\": \"ค่าข้าวที่มหาลัย\"\n}" }
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 3500,\n  \"note\": \"ค่าข้าวที่มหาลัย\"\n}"
+            }
           }
         },
         {
           "name": "Create goal",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/goals",
-            "body": { "mode": "raw", "raw": "{\n  \"name\": \"ซื้อหูฟัง\",\n  \"note\": \"\",\n  \"target\": 2000\n}" }
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"ซื้อหูฟัง\",\n  \"note\": \"\",\n  \"target\": 2000\n}"
+            }
           }
         },
         {
           "name": "Contribute to goal",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/goals/1/contributions",
-            "body": { "mode": "raw", "raw": "{\n  \"amount\": 500\n}" }
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 500\n}"
+            }
           }
         },
         {
           "name": "Create recurring bill",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/bills",
-            "body": { "mode": "raw", "raw": "{\n  \"name\": \"ค่ายิม\",\n  \"amount\": 500,\n  \"day\": 5,\n  \"category\": \"บันเทิง\",\n  \"paidMonths\": []\n}" }
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"ค่ายิม\",\n  \"amount\": 500,\n  \"day\": 5,\n  \"category\": \"บันเทิง\",\n  \"paidMonths\": []\n}"
+            }
           }
         },
         {
           "name": "Pay bill",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/bills/1/pay",
-            "body": { "mode": "raw", "raw": "{\n  \"month\": \"2026-12\"\n}" }
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"month\": \"2026-12\"\n}"
+            }
           }
         },
-        { "name": "Delete bill", "request": { "method": "DELETE", "url": "{{baseUrl}}/bills/1" } },
+        {
+          "name": "Delete bill",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/bills/1"
+          }
+        },
         {
           "name": "Student calls admin API → 403",
-          "event": [{ "listen": "test", "script": { "exec": ["pm.test('status 403', () => pm.response.to.have.status(403));"] } }],
-          "request": { "method": "GET", "url": "{{baseUrl}}/admin/users" }
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/users"
+          }
         }
       ]
     },
     {
       "name": "Admin",
-      "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }] },
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{adminToken}}",
+            "type": "string"
+          }
+        ]
+      },
       "item": [
-        { "name": "Overview", "request": { "method": "GET", "url": "{{baseUrl}}/admin/overview" } },
-        { "name": "Users", "request": { "method": "GET", "url": "{{baseUrl}}/admin/users" } },
+        {
+          "name": "Overview",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/overview"
+          }
+        },
+        {
+          "name": "Users",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/users"
+          }
+        },
         {
           "name": "Create user",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/admin/users",
-            "body": { "mode": "raw", "raw": "{\n  \"name\": \"มานี มีนา\",\n  \"username\": \"manee\",\n  \"role\": \"student\"\n}" }
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"มานี มีนา\",\n  \"username\": \"manee\",\n  \"role\": \"student\"\n}"
+            }
           }
         },
         {
           "name": "Suspend user",
           "request": {
             "method": "PATCH",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/admin/users/2",
-            "body": { "mode": "raw", "raw": "{\n  \"active\": false\n}" }
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": false\n}"
+            }
           }
         },
-        { "name": "Reset password", "request": { "method": "POST", "url": "{{baseUrl}}/admin/users/2/reset-password" } },
-        { "name": "Categories", "request": { "method": "GET", "url": "{{baseUrl}}/categories" } },
+        {
+          "name": "Reset password",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/admin/users/2/reset-password"
+          }
+        },
+        {
+          "name": "Categories",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/categories"
+          }
+        },
         {
           "name": "Create category",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/categories",
-            "body": { "mode": "raw", "raw": "{\n  \"name\": \"ค่าที่พัก\",\n  \"defaultBudget\": 3000,\n  \"description\": \"ค่าเช่าหอ ค่าน้ำไฟ\"\n}" }
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"ค่าที่พัก\",\n  \"defaultBudget\": 3000,\n  \"description\": \"ค่าเช่าหอ ค่าน้ำไฟ\"\n}"
+            }
           }
         },
-        { "name": "Delete category", "request": { "method": "DELETE", "url": "{{baseUrl}}/categories/6" } },
-        { "name": "Audit log", "request": { "method": "GET", "url": "{{baseUrl}}/admin/logs" } }
+        {
+          "name": "Delete category",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/categories/6"
+          }
+        },
+        {
+          "name": "Audit log",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/logs"
+          }
+        }
       ]
     }
   ]

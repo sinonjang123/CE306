@@ -25,6 +25,7 @@ const mapUser = (r) =>
     active: r.active,
     lastLoginAt: iso(r.last_login_at),
     createdAt: iso(r.created_at),
+    avatar: r.avatar || "",
   };
 const mapCategory = (r) =>
   r && { id: r.id, name: r.name, defaultBudget: r.default_budget, description: r.description };
@@ -81,6 +82,7 @@ const USER_COLUMNS = {
   startingBalance: "starting_balance",
   active: "active",
   lastLoginAt: "last_login_at",
+  avatar: "avatar",
 };
 const GOAL_COLUMNS = { name: "name", note: "note", current: "current", target: "target", doneAt: "done_at" };
 

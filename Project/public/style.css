@@ -1420,3 +1420,199 @@ nav button.on .ni {
   color: var(--muted);
   font-size: 12px;
 }
+
+/* ---- รูปโปรไฟล์ในแถบด้านข้าง ---- */
+.me {
+  cursor: pointer;
+  border-radius: 12px;
+  transition: background 0.15s ease;
+}
+.me:hover,
+.me:focus-visible {
+  background: rgba(255, 255, 255, 0.1);
+  outline: none;
+}
+.av {
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.av img,
+.av .initial {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  object-fit: cover;
+}
+
+/* ---- หน้าโปรไฟล์ ---- */
+.profile-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.pf-avatar {
+  width: 128px;
+  height: 128px;
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow: 0 0 0 4px var(--tint), 0 8px 20px rgba(12, 122, 59, 0.18);
+}
+.pf-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  background: var(--pri);
+  color: #fff;
+  font-size: 52px;
+  font-weight: 700;
+}
+.pf-name {
+  margin: 4px 0 0 !important;
+  font-size: 20px !important;
+}
+.pf-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 4px;
+}
+.sm-btn {
+  padding: 7px 16px;
+  font-size: 14px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ghost-btn {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  padding: 9px 18px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ghost-btn:hover {
+  background: var(--tint);
+}
+.pf-info {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 16px;
+  width: 100%;
+  margin: 12px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  font-size: 14px;
+}
+.pf-info dt {
+  color: var(--muted);
+}
+.pf-info dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.pw-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pw-form label:not(.rep) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+}
+.pw-form .rep {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+/* ---- กล่องยืนยัน ---- */
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(10, 30, 18, 0.45);
+  animation: fade-in 0.15s ease;
+}
+.modal.closing {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.modal-box {
+  width: min(400px, 100%);
+  background: var(--card);
+  color: var(--text);
+  border-radius: 18px;
+  padding: 24px;
+  text-align: center;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+  animation: modal-in 0.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.modal-box h3 {
+  margin: 10px 0 6px;
+  font-size: 18px;
+}
+.modal-box p {
+  margin: 0 0 20px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.modal-ic {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  background: var(--tint);
+}
+.modal-ic.danger {
+  background: rgba(217, 54, 62, 0.14);
+}
+.modal-actions {
+  display: flex;
+  gap: 10px;
+}
+.modal-actions button {
+  flex: 1;
+  cursor: pointer;
+}
+.pri.danger {
+  background: var(--exp);
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal,
+  .modal-box {
+    animation: none;
+  }
+}

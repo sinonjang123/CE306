@@ -6,6 +6,10 @@ const v = require("../utils/validate");
 const { signToken, authenticate } = require("../middleware/auth");
 const { rateLimit } = require("../middleware/security");
 
+// รูปโปรไฟล์: data URL ของภาพที่หน้าเว็บย่อเป็น 256×256 แล้ว
+const AVATAR_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+const AVATAR_MAX = 300_000;
+
 const publicUser = (u) => ({
   id: u.id,
   username: u.username,
@@ -69,8 +73,48 @@ function authRoutes(repos) {
     res.json({ data: { token: signToken(updated), user: publicUser(updated) } });
   });
 
+  // ข้อมูลของตนเอง (รวมรูปโปรไฟล์ — รายการผู้ใช้ของแอดมินไม่ส่งรูปไปด้วย)
+  const me = (u) => ({ ...publicUser(u), avatar: u.avatar || "" });
+
   router.get("/me", authenticate(repos), (req, res) => {
-    res.json({ data: publicUser(req.user) });
+    res.json({ data: me(req.user) });
+  });
+
+  // แก้ไขโปรไฟล์: ชื่อเล่น และรูปโปรไฟล์ ("" = ลบรูป)
+  router.put("/me", authenticate(repos), async (req, res) => {
+    const b = req.body || {};
+    const patch = {};
+    if (b.nickname !== undefined) patch.nickname = v.text(b.nickname, "ชื่อเล่น", { max: 30 });
+    if (b.avatar !== undefined) {
+      if (b.avatar === "" || b.avatar === null) patch.avatar = null;
+      else if (typeof b.avatar !== "string" || !AVATAR_RE.test(b.avatar)) {
+        throw v.bad("รูปโปรไฟล์ต้องเป็นไฟล์ภาพ PNG, JPEG หรือ WebP");
+      } else if (b.avatar.length > AVATAR_MAX) {
+        throw v.bad("รูปโปรไฟล์ใหญ่เกินไป");
+      } else patch.avatar = b.avatar;
+    }
+    if (!Object.keys(patch).length) throw v.bad("ไม่มีข้อมูลที่จะแก้ไข");
+    const updated = await repos.users.update(req.user.id, patch);
+    if (patch.nickname !== undefined && patch.nickname !== req.user.nickname) {
+      await repos.logs.add(req.user.username, `เปลี่ยนชื่อเล่นเป็น “${patch.nickname}”`);
+    }
+    if (patch.avatar !== undefined) {
+      await repos.logs.add(req.user.username, patch.avatar ? "เปลี่ยนรูปโปรไฟล์" : "ลบรูปโปรไฟล์");
+    }
+    res.json({ data: me(updated) });
+  });
+
+  // เปลี่ยนรหัสผ่าน: ต้องยืนยันรหัสเดิมก่อน (จำกัดจำนวนครั้งเหมือน login กันการเดารหัส)
+  router.put("/password", limiter, authenticate(repos), async (req, res) => {
+    const b = req.body || {};
+    const ok = typeof b.currentPassword === "string" && (await bcrypt.compare(b.currentPassword, req.user.passwordHash));
+    // ตอบ 400 (ไม่ใช่ 401) เพราะผู้ใช้ยังเข้าสู่ระบบอยู่ แค่กรอกรหัสเดิมผิด
+    if (!ok) throw v.bad("รหัสผ่านเดิมไม่ถูกต้อง");
+    const next = v.password(b.newPassword);
+    if (await bcrypt.compare(next, req.user.passwordHash)) throw v.bad("รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสเดิม");
+    await repos.users.update(req.user.id, { passwordHash: await bcrypt.hash(next, config.bcryptRounds) });
+    await repos.logs.add(req.user.username, "เปลี่ยนรหัสผ่าน");
+    res.json({ data: { message: "เปลี่ยนรหัสผ่านเรียบร้อย" } });
   });
 
   router.post("/logout", authenticate(repos), async (req, res) => {

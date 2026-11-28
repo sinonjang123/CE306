@@ -160,6 +160,30 @@ test("ภาพรวมระบบของแอดมินคำนวณ�
   assert.ok(o.categoryShare.some((c) => c.category === "อาหาร"));
 });
 
+test("โปรไฟล์: เปลี่ยนชื่อเล่นและรูป, รูปไม่ใช่ภาพ → 400", async () => {
+  const token = await login("somying", "1234");
+  const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+  const r = await call("PUT", "/auth/me", { token, body: { nickname: "หญิง", avatar: png } });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.data.nickname, "หญิง");
+  assert.equal((await call("GET", "/auth/me", { token })).json.data.avatar, png);
+  assert.equal((await call("PUT", "/auth/me", { token, body: { avatar: "javascript:alert(1)" } })).status, 400);
+  assert.equal((await call("PUT", "/auth/me", { token, body: { avatar: "" } })).json.data.avatar, "");
+  // รายชื่อผู้ใช้ของแอดมินไม่ส่งรูปโปรไฟล์ไปด้วย
+  const admin = await login("admin", "admin");
+  assert.equal((await call("GET", "/admin/users", { token: admin })).json.data[0].avatar, undefined);
+});
+
+test("เปลี่ยนรหัสผ่าน: รหัสเดิมผิด → 400, ถูก → ใช้รหัสใหม่ login ได้", async () => {
+  const token = await login("somying", "1234");
+  const bad = await call("PUT", "/auth/password", { token, body: { currentPassword: "nope", newPassword: "5678" } });
+  assert.equal(bad.status, 400);
+  assert.equal((await call("PUT", "/auth/password", { token, body: { currentPassword: "1234", newPassword: "1234" } })).status, 400);
+  assert.equal((await call("PUT", "/auth/password", { token, body: { currentPassword: "1234", newPassword: "5678" } })).status, 200);
+  assert.equal((await call("POST", "/auth/login", { body: { username: "somying", password: "1234" } })).status, 401);
+  assert.equal((await call("POST", "/auth/login", { body: { username: "somying", password: "5678" } })).status, 200);
+});
+
 test("login ถี่เกินกำหนด → 429", async () => {
   let last;
   for (let i = 0; i < 45; i++) {

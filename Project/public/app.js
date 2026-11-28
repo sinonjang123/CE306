@@ -29,12 +29,14 @@ const NAV = {
     ["bud", "งบประมาณ", "🎯"],
     ["goal", "เป้าหมายการออม", "🐷"],
     ["ach", "ความสำเร็จ", "🏆"],
+    ["profile", "โปรไฟล์", "👤"],
   ],
   admin: [
     ["a-dash", "ภาพรวมระบบ", "📊"],
     ["a-users", "จัดการผู้ใช้", "👥"],
     ["a-cats", "จัดการหมวดหมู่", "🏷"],
     ["a-log", "บันทึกกิจกรรม", "📋"],
+    ["profile", "โปรไฟล์", "👤"],
   ],
 };
 function escapeHtml(value) {
@@ -630,11 +632,19 @@ function calNav(dir) {
 }
 async function payBill(id) {
   const b = bills.find((x) => x.id === id);
-  await act(() => api("POST", `/bills/${id}/pay`, { month: nextDue(b).key }), `บันทึกการจ่าย “${b.n}” ฿${fmt(b.a)} แล้ว`);
+  await confirmAct(
+    { title: `จ่าย “${b.n}” แล้ว?`, message: `ระบบจะบันทึกรายจ่าย ฿${fmt(b.a)} วันนี้ และนับเป็นงวด${dueText(nextDue(b).days) === "ครบกำหนดวันนี้" ? "นี้" : "ถัดไป"}`, confirmText: "บันทึกการจ่าย", icon: "💸" },
+    () => api("POST", `/bills/${id}/pay`, { month: nextDue(b).key }),
+    `บันทึกการจ่าย “${b.n}” ฿${fmt(b.a)} แล้ว`,
+  );
 }
 async function delBill(id) {
   const b = bills.find((x) => x.id === id);
-  await act(() => api("DELETE", `/bills/${id}`), `ลบ “${b.n}” แล้ว`);
+  await confirmAct(
+    { title: `ลบรายจ่ายประจำ “${b.n}”?`, message: "จะไม่มีการแจ้งเตือนรายการนี้อีก (รายจ่ายที่บันทึกไปแล้วยังอยู่)", confirmText: "ลบ", danger: true, icon: "🗑" },
+    () => api("DELETE", `/bills/${id}`),
+    `ลบ “${b.n}” แล้ว`,
+  );
 }
 function sGoal() {
   return `<div class="card"><h3>➕ เพิ่มเป้าหมายการออม</h3><form class="inl" onsubmit="addSavingsGoal(event)">
@@ -722,7 +732,12 @@ async function addTx(e) {
   );
 }
 async function delTx(id) {
-  await act(() => api("DELETE", `/transactions/${id}`), "ลบรายการแล้ว");
+  const x = tx.find((t) => t.id === id);
+  await confirmAct(
+    { title: "ลบรายการนี้?", message: `“${x.n}” ${x.t === "exp" ? "−" : "+"}฿${fmt(x.a)} (${txDay(x)}) จะถูกลบถาวร`, confirmText: "ลบรายการ", danger: true, icon: "🗑" },
+    () => api("DELETE", `/transactions/${id}`),
+    "ลบรายการแล้ว",
+  );
 }
 /* ---- admin views ---- */
 function aDash() {
@@ -771,15 +786,31 @@ function aUsers() {
 async function togUser(id) {
   const u = users.find((x) => x.id === id);
   if (u.id === cur.id) return toast("ไม่สามารถระงับบัญชีของตนเองได้");
-  await act(() => api("PATCH", "/admin/users/" + id, { active: !u.on }), u.on ? "ระงับบัญชีแล้ว" : "เปิดใช้งานบัญชีแล้ว");
+  await confirmAct(
+    u.on
+      ? { title: `ระงับบัญชี ${u.u}?`, message: "ผู้ใช้นี้จะเข้าสู่ระบบไม่ได้ และถูกออกจากระบบทันที", confirmText: "ระงับบัญชี", danger: true, icon: "⏸" }
+      : { title: `เปิดใช้งานบัญชี ${u.u}?`, message: "ผู้ใช้นี้จะกลับมาเข้าสู่ระบบได้", confirmText: "เปิดใช้งาน", icon: "▶️" },
+    () => api("PATCH", "/admin/users/" + id, { active: !u.on }),
+    u.on ? "ระงับบัญชีแล้ว" : "เปิดใช้งานบัญชีแล้ว",
+  );
 }
 async function resetPw(id) {
-  await act(() => api("POST", "/admin/users/" + id + "/reset-password"), (r) => r.message);
+  const u = users.find((x) => x.id === id);
+  await confirmAct(
+    { title: `รีเซ็ตรหัสผ่านของ ${u.u}?`, message: "รหัสผ่านจะถูกตั้งเป็น 1234 ผู้ใช้ควรเปลี่ยนรหัสใหม่หลังเข้าสู่ระบบ", confirmText: "รีเซ็ตรหัสผ่าน", danger: true, icon: "🔑" },
+    () => api("POST", "/admin/users/" + id + "/reset-password"),
+    (r) => r.message,
+  );
 }
 async function setRole(id) {
   const u = users.find((x) => x.id === id);
   if (u.id === cur.id) return toast("ไม่สามารถเปลี่ยนบทบาทของตนเองได้");
-  await act(() => api("PATCH", "/admin/users/" + id, { role: u.role === "admin" ? "student" : "admin" }), "เปลี่ยนบทบาทแล้ว");
+  const next = u.role === "admin" ? "student" : "admin";
+  await confirmAct(
+    { title: `เปลี่ยนบทบาท ${u.u}?`, message: `จาก${ROLE[u.role]} เป็น${ROLE[next]}${next === "admin" ? " (จะจัดการผู้ใช้และหมวดหมู่ได้)" : ""}`, confirmText: "เปลี่ยนบทบาท", danger: next === "admin", icon: "🔄" },
+    () => api("PATCH", "/admin/users/" + id, { role: next }),
+    "เปลี่ยนบทบาทแล้ว",
+  );
 }
 async function addUser(e) {
   e.preventDefault();
@@ -810,10 +841,180 @@ async function addCat(e) {
   );
 }
 async function delCat(id) {
-  await act(() => api("DELETE", "/categories/" + id), "ลบหมวดหมู่แล้ว");
+  const name = Object.keys(catIds).find((k) => catIds[k] === id);
+  await confirmAct(
+    { title: `ลบหมวดหมู่ “${name}”?`, message: "งบประมาณของหมวดนี้ในทุกบัญชีจะถูกลบ (รายการที่บันทึกไปแล้วยังอยู่)", confirmText: "ลบหมวดหมู่", danger: true, icon: "🗑" },
+    () => api("DELETE", "/categories/" + id),
+    "ลบหมวดหมู่แล้ว",
+  );
 }
 function aLog() {
   return `<div class="card scroll"><h3>📋 บันทึกกิจกรรมของระบบ (Audit Log)</h3><table><thead><tr><th>เวลา</th><th>ผู้ใช้</th><th>กิจกรรม</th></tr></thead><tbody>${logs.map((l) => `<tr><td>${escapeHtml(l[0])}</td><td>${escapeHtml(l[1])}</td><td>${escapeHtml(l[2])}</td></tr>`).join("")}</tbody></table></div>`;
+}
+/* ---- กล่องยืนยันก่อนทำรายการสำคัญ ---- */
+// คืนค่า Promise<boolean>: true เมื่อกดยืนยัน
+function confirmDialog({ title, message, confirmText = "ยืนยัน", danger = false, icon = "⚠️" }) {
+  return new Promise((resolve) => {
+    const wrap = document.createElement("div");
+    wrap.className = "modal";
+    wrap.innerHTML = `<div class="modal-box" role="alertdialog" aria-modal="true" aria-labelledby="m-title" aria-describedby="m-msg">
+      <div class="modal-ic ${danger ? "danger" : ""}">${icon}</div>
+      <h3 id="m-title">${escapeHtml(title)}</h3>
+      <p id="m-msg">${escapeHtml(message)}</p>
+      <div class="modal-actions"><button class="ghost-btn" data-v="0">ยกเลิก</button><button class="pri ${danger ? "danger" : ""}" data-v="1">${escapeHtml(confirmText)}</button></div>
+    </div>`;
+    const prevFocus = document.activeElement;
+    const close = (value) => {
+      document.removeEventListener("keydown", onKey);
+      wrap.classList.add("closing");
+      setTimeout(() => wrap.remove(), 150);
+      if (prevFocus && prevFocus.focus) prevFocus.focus();
+      resolve(value);
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") close(false);
+    };
+    wrap.addEventListener("click", (e) => {
+      if (e.target === wrap) close(false); // คลิกนอกกล่อง = ยกเลิก
+      const btn = e.target.closest("button[data-v]");
+      if (btn) close(btn.dataset.v === "1");
+    });
+    document.addEventListener("keydown", onKey);
+    document.body.appendChild(wrap);
+    wrap.querySelector('button[data-v="0"]').focus();
+  });
+}
+// ถามก่อน แล้วค่อยเรียก act()
+async function confirmAct(dialog, fn, okMsg) {
+  if (!(await confirmDialog(dialog))) return undefined;
+  return act(fn, okMsg);
+}
+
+/* ---- โปรไฟล์ ---- */
+const avatarHtml = (u, cls = "") =>
+  u.avatar
+    ? `<img class="${cls}" src="${escapeHtml(u.avatar)}" alt="รูปโปรไฟล์ของ ${escapeHtml(u.nickname || u.name)}">`
+    : `<span class="${cls} initial">${escapeHtml((u.nickname || u.name || "?")[0])}</span>`;
+function paintMe() {
+  $("#who").textContent = cur.nickname || cur.name;
+  $("#rolelbl").textContent = ROLE[cur.role];
+  $("#av").innerHTML = avatarHtml(cur);
+}
+function sProfile() {
+  const since = cur.createdAt
+    ? new Date(cur.createdAt).toLocaleDateString("th-TH", { dateStyle: "long" })
+    : "-";
+  return `<div class="grid g2" style="margin-top:0">
+ <div class="card profile-card">
+   <div class="pf-avatar">${avatarHtml(cur, "pf-img")}</div>
+   <h3 class="pf-name">${escapeHtml(cur.nickname || cur.name)}</h3>
+   <span class="st ok">${ROLE[cur.role]}</span>
+   <div class="pf-actions">
+     <label class="pri sm-btn">📷 ${cur.avatar ? "เปลี่ยนรูป" : "ตั้งรูปโปรไฟล์"}<input type="file" id="pf-file" accept="image/png,image/jpeg,image/webp" class="hide" onchange="uploadAvatar(this)"></label>
+     ${cur.avatar ? `<button class="ghost-btn sm-btn" onclick="removeAvatar()">ลบรูป</button>` : ""}
+   </div>
+   <small class="muted">รองรับ PNG, JPEG, WebP ระบบจะย่อเป็น 256×256 ให้อัตโนมัติ</small>
+   <dl class="pf-info">
+     <dt>ชื่อ–นามสกุล</dt><dd>${escapeHtml(cur.name)}</dd>
+     <dt>ชื่อผู้ใช้</dt><dd>@${escapeHtml(cur.username)}</dd>
+     <dt>อีเมล</dt><dd>${escapeHtml(cur.email || "-")}</dd>
+     <dt>เป็นสมาชิกตั้งแต่</dt><dd>${since}</dd>
+   </dl>
+ </div>
+ <div>
+   <div class="card"><h3>✏️ ชื่อเล่น</h3><p class="muted note">ชื่อเล่นใช้แสดงในคำทักทายและแถบด้านข้าง</p>
+     <form class="inl" onsubmit="saveNickname(event)"><input id="pf-nick" maxlength="30" value="${escapeHtml(cur.nickname || "")}" placeholder="ชื่อเล่น" required><button class="pri">บันทึก</button></form></div>
+   <div class="card" style="margin-top:16px"><h3>🔑 เปลี่ยนรหัสผ่าน</h3>
+     <form class="pw-form" onsubmit="changePassword(event)" autocomplete="off">
+       <label>รหัสผ่านเดิม<input id="pf-old" type="password" autocomplete="current-password" required></label>
+       <label>รหัสผ่านใหม่<input id="pf-new" type="password" autocomplete="new-password" minlength="4" required></label>
+       <label>ยืนยันรหัสผ่านใหม่<input id="pf-new2" type="password" autocomplete="new-password" minlength="4" required></label>
+       <label class="rep"><input type="checkbox" onchange="togglePw(this.checked)"> แสดงรหัสผ่าน</label>
+       <div id="pf-err" class="exp hide" role="alert"></div>
+       <button class="pri block">เปลี่ยนรหัสผ่าน</button>
+     </form></div>
+ </div></div>`;
+}
+// ย่อรูปเป็นสี่เหลี่ยมจัตุรัส 256×256 (ครอปกลางภาพ) แล้วแปลงเป็น JPEG
+function resizeImage(file, size = 256) {
+  return new Promise((resolve, reject) => {
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return reject(new Error("รองรับเฉพาะไฟล์ PNG, JPEG หรือ WebP"));
+    if (file.size > 10 * 1024 * 1024) return reject(new Error("ไฟล์ใหญ่เกิน 10 MB"));
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(img.width, img.height),
+        canvas = document.createElement("canvas");
+      canvas.width = canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, size, size);
+      ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL("image/jpeg", 0.85));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("เปิดไฟล์รูปไม่ได้"));
+    };
+    img.src = url;
+  });
+}
+async function saveProfile(body, okMsg) {
+  try {
+    cur = await api("PUT", "/auth/me", body);
+    paintMe();
+    render();
+    if (okMsg) toast(okMsg);
+  } catch (err) {
+    toast(err.message);
+  }
+}
+async function uploadAvatar(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  try {
+    await saveProfile({ avatar: await resizeImage(file) }, "เปลี่ยนรูปโปรไฟล์แล้ว");
+  } catch (err) {
+    toast(err.message);
+  }
+}
+async function removeAvatar() {
+  const ok = await confirmDialog({ title: "ลบรูปโปรไฟล์?", message: "รูปโปรไฟล์จะถูกลบ และกลับไปแสดงตัวอักษรแรกของชื่อแทน", confirmText: "ลบรูป", danger: true, icon: "🗑" });
+  if (ok) await saveProfile({ avatar: "" }, "ลบรูปโปรไฟล์แล้ว");
+}
+async function saveNickname(e) {
+  e.preventDefault();
+  const nickname = $("#pf-nick").value.trim();
+  if (nickname === cur.nickname) return toast("ชื่อเล่นเหมือนเดิม");
+  await saveProfile({ nickname }, "เปลี่ยนชื่อเล่นแล้ว");
+  $("#title").textContent = NAV[cur.role].find((n) => n[0] === "profile")[1];
+}
+function togglePw(show) {
+  ["#pf-old", "#pf-new", "#pf-new2"].forEach((id) => ($(id).type = show ? "text" : "password"));
+}
+async function changePassword(e) {
+  e.preventDefault();
+  const err = $("#pf-err"),
+    oldPw = $("#pf-old").value,
+    newPw = $("#pf-new").value;
+  err.classList.add("hide");
+  if (newPw !== $("#pf-new2").value) return showError(err, "รหัสผ่านใหม่และการยืนยันไม่ตรงกัน");
+  if (newPw === oldPw) return showError(err, "รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสเดิม");
+  const ok = await confirmDialog({
+    title: "ยืนยันเปลี่ยนรหัสผ่าน?",
+    message: "ครั้งต่อไปที่เข้าสู่ระบบ ต้องใช้รหัสผ่านใหม่",
+    confirmText: "เปลี่ยนรหัสผ่าน",
+    icon: "🔑",
+  });
+  if (!ok) return;
+  try {
+    const r = await api("PUT", "/auth/password", { currentPassword: oldPw, newPassword: newPw });
+    e.target.reset();
+    toast(r.message);
+  } catch (ex) {
+    showError(err, ex.message);
+  }
 }
 /* ---- core ---- */
 function render() {
@@ -828,6 +1029,7 @@ function render() {
     "a-users": aUsers,
     "a-cats": aCats,
     "a-log": aLog,
+    profile: sProfile,
   };
   NAV[cur.role].forEach(([id]) => ($("#" + id).innerHTML = v[id]()));
 }
@@ -917,9 +1119,14 @@ async function start() {
     alertLater(err.message);
     return window.location.replace("login.html");
   }
-  $("#who").textContent = cur.nickname || cur.name;
-  $("#rolelbl").textContent = ROLE[cur.role];
-  $("#av").textContent = (cur.nickname || cur.name)[0];
+  paintMe();
+  $(".me").onclick = () => go("profile");
+  $(".me").onkeydown = (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      go("profile");
+    }
+  };
   // ป้ายแสดงสถานะจริง: HTTPS เฉพาะเมื่อเปิดผ่าน https และเวลาหมดอายุของ JWT
   $("#https").classList.toggle("hide", location.protocol !== "https:");
   const exp = tokenExpiry();
@@ -941,6 +1148,8 @@ if (app) start();
 const logoutButton = $("#logout");
 if (logoutButton && app) {
   logoutButton.onclick = async () => {
+    const ok = await confirmDialog({ title: "ออกจากระบบ?", message: "ต้องเข้าสู่ระบบใหม่อีกครั้งเพื่อใช้งาน", confirmText: "ออกจากระบบ", icon: "👋" });
+    if (!ok) return;
     try {
       await api("POST", "/auth/logout");
     } catch {

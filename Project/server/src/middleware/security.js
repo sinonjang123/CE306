@@ -32,7 +32,7 @@ function securityHeaders(req, res, next) {
       "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com",
-      "img-src 'self' data:",
+      "img-src 'self' data: blob:", // blob: ใช้ตอนย่อรูปโปรไฟล์ก่อนอัปโหลด
       "worker-src 'self' blob:", // ไลบรารีพลุ (canvas-confetti) ใช้ worker จาก blob
       "connect-src 'self'",
       "frame-ancestors 'none'",

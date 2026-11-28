@@ -19,6 +19,9 @@ CREATE TABLE IF NOT EXISTS users (
   last_login_at     TIMESTAMPTZ,
   created_at        TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
+-- รูปโปรไฟล์ (data URL ที่ย่อเป็น 256×256 จากหน้าเว็บแล้ว จำกัดขนาด)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar TEXT
+  CHECK (avatar IS NULL OR (avatar ~ '^data:image/(png|jpeg|webp);base64,' AND length(avatar) <= 300000));
 -- อีเมลห้ามซ้ำ (ยกเว้นผู้ใช้ที่แอดมินสร้างแบบไม่มีอีเมล)
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique ON users (email) WHERE email IS NOT NULL AND email <> '';
 

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>สมัครสมาชิก | StudentFinance</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="loginwrap">
+      <div class="brandpanel">
+        <div class="mark">SF</div>
+        <h2>StudentFinance</h2>
+        <p>เริ่มต้นจัดการรายรับ รายจ่าย<br />และเป้าหมายการออมของคุณ</p>
+        <small>สมัครบัญชีนักเรียนได้ฟรี</small>
+      </div>
+      <div class="formpanel register-panel">
+        <form id="registerform" class="register-form">
+          <h1>สมัครสมาชิก</h1>
+          <p class="muted">กรอกข้อมูลเพื่อสร้างบัญชี StudentFinance</p>
+          <div class="formgrid">
+            <label
+              >ชื่อ<input id="r-first" autocomplete="given-name" required
+            /></label>
+            <label
+              >นามสกุล<input id="r-last" autocomplete="family-name" required
+            /></label>
+            <label
+              >ชื่อเล่น<input id="r-nick" autocomplete="nickname" required
+            /></label>
+            <label
+              >เบอร์โทรศัพท์<input
+                id="r-phone"
+                type="tel"
+                autocomplete="tel"
+                required
+            /></label>
+            <label class="wide"
+              >อีเมล<input
+                id="r-email"
+                type="email"
+                autocomplete="email"
+                required
+            /></label>
+            <label class="wide"
+              >ที่อยู่<textarea
+                id="r-address"
+                autocomplete="street-address"
+                rows="3"
+                required
+              ></textarea>
+            </label>
+            <label class="wide"
+              >ชื่อผู้ใช้<input
+                id="r-user"
+                autocomplete="username"
+                minlength="3"
+                maxlength="24"
+                pattern="[A-Za-z0-9_\-]{3,24}"
+                title="ใช้ a-z, 0-9, _ หรือ - ความยาว 3–24 ตัว"
+                required
+            /></label>
+            <label
+              >รหัสผ่าน<input
+                id="r-pass"
+                type="password"
+                autocomplete="new-password"
+                minlength="4"
+                required
+            /></label>
+            <label
+              >ยืนยันรหัสผ่าน<input
+                id="r-confirm"
+                type="password"
+                autocomplete="new-password"
+                minlength="4"
+                required
+            /></label>
+          </div>
+          <div id="r-err" class="exp hide" role="alert"></div>
+          <button class="pri block">สร้างบัญชี</button>
+          <p class="auth-link">
+            มีบัญชีแล้ว? <a href="login.html">เข้าสู่ระบบ</a>
+          </p>
+        </form>
+      </div>
+    </div>
+    <script src="app.js"></script>
+  </body>
+</html>

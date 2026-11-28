@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>เข้าสู่ระบบ | StudentFinance</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="loginwrap">
+      <div class="brandpanel login-brandpanel">
+        <img class="brand-image" src="assets/finance-banner.jpg" alt="" />
+        <div class="mark">SF</div>
+        <h2>StudentFinance</h2>
+        <p>
+          ระบบจัดการการเงินส่วนบุคคลของนักเรียน<br />บริหารรายรับ รายจ่าย
+          และการออมอย่างเป็นระบบ
+        </p>
+        <small>🔒 ระบบตัวอย่างสำหรับการเรียนรู้</small>
+      </div>
+      <div class="formpanel">
+        <form id="loginform">
+          <h1>เข้าสู่ระบบ</h1>
+          <p class="muted">กรุณากรอกข้อมูลเพื่อเข้าใช้งานบัญชีของท่าน</p>
+          <label
+            >ชื่อผู้ใช้<input id="l-user" autocomplete="username" required
+          /></label>
+          <label
+            >รหัสผ่าน<input
+              id="l-pass"
+              type="password"
+              autocomplete="current-password"
+              required
+          /></label>
+          <div id="l-err" class="exp hide" role="alert"></div>
+          <button class="pri block">เข้าสู่ระบบ</button>
+          <p class="auth-link">
+            ยังไม่มีบัญชี? <a href="register.html">สมัครสมาชิก</a>
+          </p>
+          <div class="demo">
+            บัญชีทดลอง<br />นักเรียน: <b>student</b> / <b>1234</b
+            ><br />ผู้ดูแลระบบ: <b>admin</b> / <b>admin</b>
+          </div>
+        </form>
+      </div>
+    </div>
+    <script src="app.js"></script>
+  </body>
+</html>

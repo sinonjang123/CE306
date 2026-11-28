@@ -207,8 +207,57 @@ function toast(m) {
   clearTimeout(toast.h);
   toast.h = setTimeout(() => t.classList.add("hide"), 2200);
 }
-const bar = (s, b) =>
-  `<div class="prog"><i class="${s > b ? "o" : b > 0 && s / b > 0.8 ? "w" : ""}" style="width:${b > 0 ? Math.min((s / b) * 100, 100) : 0}%"></i></div>`;
+/* ---- effects ---- */
+// ตัวเลขที่จะนับขึ้นจาก 0 ตอนเปิดหน้า
+const countAttr = (value, prefix = "") =>
+  `data-count="${value}" data-prefix="${prefix}"`;
+function countUp(el) {
+  const target = Number(el.dataset.count),
+    prefix = el.dataset.prefix,
+    start = performance.now(),
+    duration = 900;
+  const step = (t) => {
+    const p = Math.min((t - start) / duration, 1),
+      eased = 1 - Math.pow(1 - p, 3);
+    el.textContent = prefix + fmt(Math.round(target * eased));
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function playEnter(section) {
+  section.classList.remove("enter");
+  void section.offsetWidth; // รีสตาร์ทแอนิเมชัน
+  section
+    .querySelectorAll(".hero, .card, .qgrid button, .tip")
+    .forEach((el, i) => el.style.setProperty("--d", `${i * 70}ms`));
+  section.classList.add("enter");
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    section.querySelectorAll("[data-count]").forEach(countUp);
+  }
+  clearTimeout(playEnter.h);
+  playEnter.h = setTimeout(() => section.classList.remove("enter"), 1500);
+}
+function greeting() {
+  const h = new Date().getHours(),
+    part = h < 12 ? "เช้า" : h < 17 ? "บ่าย" : h < 19 ? "เย็น" : "ค่ำ";
+  return `สวัสดีตอน${part} ${cur.nickname || cur.name} 👋`;
+}
+function celebrate() {
+  if (typeof confetti !== "function") return; // ไม่มีเน็ต: ข้ามไป
+  const colors = ["#12a150", "#7ed957", "#f5a524", "#ffffff"];
+  confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 }, colors });
+  setTimeout(
+    () => confetti({ particleCount: 60, angle: 60, spread: 60, origin: { x: 0 }, colors }),
+    200,
+  );
+  setTimeout(
+    () => confetti({ particleCount: 60, angle: 120, spread: 60, origin: { x: 1 }, colors }),
+    350,
+  );
+}
+// isGoal: เป้าหมายการออม ยิ่งเต็มยิ่งดี จึงไม่ใช้สีเตือนแบบงบประมาณ
+const bar = (s, b, isGoal = false) =>
+  `<div class="prog"><i class="${isGoal ? "" : s > b ? "o" : b > 0 && s / b > 0.8 ? "w" : ""}" style="width:${b > 0 ? Math.min((s / b) * 100, 100) : 0}%"></i></div>`;
 /* ---- student views ---- */
 function sDash() {
   const inc =
@@ -225,10 +274,11 @@ function sDash() {
         return `${colors[i % 6]} ${a}% ${(acc / (out || 1)) * 100}%`;
       })
       .join(",");
-  return `<div class="hero"><div><small>ยอดเงินคงเหลือ</small><b>฿${fmt(inc - out)}</b><span class="acct">บัญชีออมทรัพย์ •••• 4821</span></div>
- <div class="side"><div>รายได้เดือนนี้<b>฿${fmt(inc)}</b></div><div>รายจ่ายเดือนนี้<b>฿${fmt(out)}</b></div><div>เงินออมสะสม<b>฿${fmt(goals.reduce((s, x) => s + x.cur, 0))}</b></div></div></div>
+  const saved = goals.reduce((s, x) => s + x.cur, 0);
+  return `<div class="hero"><div><small>ยอดเงินคงเหลือ</small><b ${countAttr(inc - out, "฿")}>฿${fmt(inc - out)}</b><span class="acct">บัญชีออมทรัพย์ •••• 4821</span></div>
+ <div class="side"><div>รายได้เดือนนี้<b ${countAttr(inc, "฿")}>฿${fmt(inc)}</b></div><div>รายจ่ายเดือนนี้<b ${countAttr(out, "฿")}>฿${fmt(out)}</b></div><div>เงินออมสะสม<b ${countAttr(saved, "฿")}>฿${fmt(saved)}</b></div></div></div>
  <div class="qgrid"><button onclick="go('tx')"><span class="ic">➕</span>บันทึกรายการ</button><button onclick="go('bud')"><span class="ic">🎯</span>ตั้งงบประมาณ</button><button onclick="go('goal')"><span class="ic">🐷</span>เป้าหมายออม</button></div>
- <div class="grid g2"><div class="card"><h3>📈 รายจ่าย 7 วันล่าสุด (บาท)</h3><div class="bars">${week.map((v, i) => `<div><i style="height:${(v / mx) * 125}px"></i>${wd[i]}<br>${v}</div>`).join("")}</div></div>
+ <div class="grid g2"><div class="card"><h3>📈 รายจ่าย 7 วันล่าสุด (บาท)</h3><div class="bars">${week.map((v, i) => `<div><i style="height:${(v / mx) * 125}px;--i:${i}"></i>${wd[i]}<br>${v}</div>`).join("")}</div></div>
  <div class="card"><h3>🥧 สัดส่วนรายจ่ายตามหมวดหมู่</h3><div class="donutwrap"><div class="donut" style="background:conic-gradient(${g})"></div><div class="legend">${keys.map((k, i) => `<div><span style="background:${colors[i % 6]}"></span>${escapeHtml(k)} ฿${fmt(spent[k])}</div>`).join("")}</div></div></div></div>
  <div class="tip"><b>💡 ข้อแนะนำทางการเงิน (AI)</b><br>ค่าอาหารเดือนนี้ใช้ไปแล้วกว่า 80% ของงบ แนะนำลดการสั่งเดลิเวอรี่ 2 ครั้งต่อสัปดาห์ จะประหยัดได้ราว 400 บาท</div>`;
 }
@@ -267,7 +317,7 @@ function sGoal() {
  <div class="grid g2">${goals
    .map((x, index) => {
      const p = Math.round((x.cur / x.tar) * 100);
-     return `<div class="card"><h3>${x.i} ${escapeHtml(x.n)}</h3><div class="row"><span>ออมแล้ว ฿${fmt(x.cur)}</span><span>เป้าหมาย ฿${fmt(x.tar)}</span></div>${bar(x.cur, x.tar)}<small>สำเร็จ ${p}%</small>
+     return `<div class="card"><h3>${x.i} ${escapeHtml(x.n)}</h3><div class="row"><span>ออมแล้ว ฿${fmt(x.cur)}</span><span>เป้าหมาย ฿${fmt(x.tar)}</span></div>${bar(x.cur, x.tar, true)}<small>${x.cur >= x.tar ? "🎉 ครบเป้าหมายแล้ว" : `สำเร็จ ${p}%`}</small>
  <form class="inl contribution-form" onsubmit="addSavings(event, ${index})"><input type="number" min="1" step="1" placeholder="จำนวนเงินที่ต้องการเติม" aria-label="จำนวนเงินที่ต้องการเติม" required><button class="pri">เติมเงิน</button></form></div>`;
    })
    .join("")}</div>`;
@@ -294,11 +344,18 @@ function addSavingsGoal(e) {
 }
 function addSavings(e, index) {
   e.preventDefault();
-  const amount = Number(e.currentTarget.querySelector("input").value);
-  goals[index].cur += amount;
+  const amount = Number(e.currentTarget.querySelector("input").value),
+    goal = goals[index],
+    wasBelow = goal.cur < goal.tar;
+  goal.cur += amount;
   saveFinance();
   render();
-  toast("เติมเงินเข้าเป้าหมายแล้ว");
+  if (wasBelow && goal.cur >= goal.tar) {
+    celebrate();
+    toast(`🎉 ยินดีด้วย! ออมครบเป้าหมาย “${goal.n}” แล้ว`);
+  } else {
+    toast("เติมเงินเข้าเป้าหมายแล้ว");
+  }
 }
 function addTx(e) {
   e.preventDefault();
@@ -338,10 +395,10 @@ function aDash() {
   ]
     .map(
       (k) =>
-        `<div class="card kpi"><span class="ic">${k[0]}</span><div><small>${k[1]}</small><br><b>${k[2]}</b></div></div>`,
+        `<div class="card kpi"><span class="ic">${k[0]}</span><div><small>${k[1]}</small><br><b ${typeof k[2] === "number" ? countAttr(k[2]) : ""}>${k[2]}</b></div></div>`,
     )
     .join("")}</div>
- <div class="grid g2"><div class="card"><h3>👥 ผู้ใช้ใหม่รายเดือน</h3><div class="bars">${m.map((v, i) => `<div><i style="height:${v * 2}px"></i>${mm[i]}<br>${v}</div>`).join("")}</div></div>
+ <div class="grid g2"><div class="card"><h3>👥 ผู้ใช้ใหม่รายเดือน</h3><div class="bars">${m.map((v, i) => `<div><i style="height:${v * 2}px;--i:${i}"></i>${mm[i]}<br>${v}</div>`).join("")}</div></div>
  <div class="card"><h3>📊 สัดส่วนการใช้งานตามหมวดหมู่ (%)</h3>${sh.map((s) => `<div class="item"><div class="row"><span>${s[0]}</span><span>${s[1]}%</span></div>${bar(s[1], 100)}</div>`).join("")}</div></div>`;
 }
 function uRows() {
@@ -456,7 +513,11 @@ function go(p) {
   document
     .querySelectorAll("#nav button")
     .forEach((b) => b.classList.toggle("on", b.dataset.p === p));
-  $("#title").textContent = NAV[cur.role].find((n) => n[0] === p)[1];
+  const isHome = p === NAV[cur.role][0][0];
+  $("#title").textContent = isHome
+    ? greeting()
+    : NAV[cur.role].find((n) => n[0] === p)[1];
+  playEnter($("#" + p));
 }
 const fakeJWT = () =>
   "eyJhbGciOiJIUzI1NiJ9." + btoa(String(Date.now())).replace(/=/g, "") + ".sig";

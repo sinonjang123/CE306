@@ -945,3 +945,73 @@ nav button.on .ni {
     margin-right: 6px;
   }
 }
+
+/* ---- motion: เปลี่ยนหน้า, กราฟโต, การ์ดยกตัว ---- */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes fill {
+  from {
+    width: 0;
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: rotate(-90deg) scale(0.7);
+  }
+}
+
+/* ใช้ fill-mode backwards เพื่อไม่ให้ทับ transform ตอน hover */
+.enter .hero,
+.enter .card,
+.enter .qgrid button,
+.enter .tip {
+  animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  animation-delay: var(--d, 0ms);
+}
+.enter .bars i {
+  transform-origin: bottom;
+  animation: grow 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  animation-delay: calc(250ms + var(--i, 0) * 60ms);
+}
+.enter .prog i {
+  animation: fill 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 0.25s backwards;
+}
+.enter .donut {
+  animation: pop 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) 0.2s backwards;
+}
+
+.grid > .card,
+.qgrid button {
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.qgrid button {
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .grid > .card:hover,
+  .qgrid button:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 28px rgba(12, 122, 59, 0.16);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .enter *,
+  .grid > .card,
+  .qgrid button {
+    animation: none !important;
+    transition: none !important;
+  }
+}

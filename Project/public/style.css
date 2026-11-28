@@ -1402,3 +1402,21 @@ nav button.on .ni {
   height: 18px;
   accent-color: var(--pri);
 }
+
+/* ---- วิเคราะห์ข้อมูล ---- */
+.trend {
+  margin: -6px 0 10px;
+  font-size: 13px;
+}
+.trend span {
+  font-weight: 600;
+}
+.trend .muted {
+  font-weight: 400;
+}
+.eta {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}

@@ -1,0 +1,22 @@
+{
+  "name": "studentfinance-server",
+  "version": "1.0.0",
+  "description": "REST API + static web server for StudentFinance (CE 306 mini project)",
+  "main": "src/server.js",
+  "private": true,
+  "scripts": {
+    "start": "node src/server.js",
+    "start:https": "node src/server.js --https",
+    "seed": "node src/db/reset.js",
+    "test": "node --test test/api.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "bcryptjs": "2.4.3",
+    "express": "5.1.0",
+    "jsonwebtoken": "9.0.2",
+    "selfsigned": "2.4.1"
+  }
+}

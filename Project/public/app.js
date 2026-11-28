@@ -37,16 +37,6 @@ const NAV = {
     ["a-log", "บันทึกกิจกรรม", "📋"],
   ],
 };
-const USER_STORAGE_KEY = "studentFinanceUsers";
-const CATEGORY_STORAGE_KEY = "studentFinanceCategories";
-const LOG_STORAGE_KEY = "studentFinanceLogs";
-function readStorage(key, fallback) {
-  const value = localStorage.getItem(key);
-  return value === null ? fallback : JSON.parse(value);
-}
-function writeStorage(key, value) {
-  localStorage.setItem(key, JSON.stringify(value));
-}
 function escapeHtml(value) {
   return String(value).replace(
     /[&<>"']/g,
@@ -60,82 +50,80 @@ function escapeHtml(value) {
       })[character],
   );
 }
-/* ---- data (mock) ---- */
-let users = readStorage(USER_STORAGE_KEY, [
-  {
-    u: "student",
-    pw: "1234",
-    role: "student",
-    name: "สมชาย ใจดี",
-    nickname: "สมชาย",
-    on: true,
-    last: "วันนี้ 08:12",
-  },
-  {
-    u: "somying",
-    pw: "1234",
-    role: "student",
-    name: "สมหญิง รักเรียน",
-    nickname: "สมหญิง",
-    on: true,
-    last: "เมื่อวาน 19:40",
-  },
-  {
-    u: "napat",
-    pw: "1234",
-    role: "student",
-    name: "ณพัฒน์ มั่นคง",
-    nickname: "ณพัฒน์",
-    on: true,
-    last: "24 ต.ค. 21:05",
-  },
-  {
-    u: "admin",
-    pw: "admin",
-    role: "admin",
-    name: "ครูประภา",
-    nickname: "ครูประภา",
-    on: true,
-    last: "วันนี้ 07:55",
-  },
-]);
-let logs = readStorage(LOG_STORAGE_KEY, [
-  ["07:55", "admin", "เข้าสู่ระบบ"],
-  ["07:58", "admin", "เพิ่มหมวดหมู่ “การเรียน”"],
-  ["08:12", "student", "เข้าสู่ระบบ"],
-]);
-let cats = readStorage(CATEGORY_STORAGE_KEY, [
-  "อาหาร",
-  "เดินทาง",
-  "การเรียน",
-  "บันเทิง",
-  "อื่น ๆ",
-]);
-const defaultBudget = {
-  อาหาร: 3000,
-  เดินทาง: 1000,
-  การเรียน: 1500,
-  บันเทิง: 800,
-  "อื่น ๆ": 500,
+/* ---- เชื่อมต่อ REST API (JWT เก็บใน localStorage ส่งผ่าน Authorization: Bearer) ---- */
+const TOKEN_KEY = "studentFinanceToken";
+const getToken = () => {
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
 };
-const CAT_BUDGET_STORAGE_KEY = "studentFinanceCategoryBudgets";
-// งบเริ่มต้นของแต่ละหมวด (แอดมินเป็นคนกำหนด) ใช้กับบัญชีนักเรียนทุกคน
-let catBudget = readStorage(CAT_BUDGET_STORAGE_KEY, { ...defaultBudget });
-const CAT_NOTE_STORAGE_KEY = "studentFinanceCategoryNotes";
-// คำอธิบายหมวดหมู่จากแอดมิน แสดงในหน้างบประมาณของนักเรียน
-let catNotes = readStorage(CAT_NOTE_STORAGE_KEY, {
-  "อื่น ๆ": "รายจ่ายที่ไม่เข้าหมวดอื่น ระบุรายละเอียดทุกครั้งที่บันทึก",
-});
-let budget = { ...defaultBudget };
-let startingBalance = 3000;
-const defaultSpent = {
-  อาหาร: 2450,
-  เดินทาง: 620,
-  การเรียน: 980,
-  บันเทิง: 540,
-  "อื่น ๆ": 210,
+const setToken = (token) => {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    /* โหมดส่วนตัวบางเบราว์เซอร์ */
+  }
 };
-let spent = { ...defaultSpent };
+async function api(method, path, body) {
+  const token = getToken();
+  let res;
+  try {
+    res = await fetch("/api" + path, {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new Error("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ (เปิดเซิร์ฟเวอร์ด้วย npm start หรือยัง?)");
+  }
+  const json = res.status === 204 ? {} : await res.json().catch(() => ({}));
+  // token หมดอายุ/ถูกระงับ ระหว่างใช้งาน → กลับหน้าเข้าสู่ระบบ
+  if ((res.status === 401 || res.status === 403) && token && $("#app") && !path.startsWith("/auth/login")) {
+    if (res.status === 401 || /ระงับ/.test(json.error || "")) {
+      setToken(null);
+      alertLater(json.error);
+      window.location.replace("login.html");
+    }
+  }
+  if (!res.ok) throw new Error(json.error || `เกิดข้อผิดพลาด (${res.status})`);
+  return json.data;
+}
+// ฝากข้อความไว้แสดงที่หน้าเข้าสู่ระบบ
+const alertLater = (msg) => {
+  try {
+    if (msg) sessionStorage.setItem("studentFinanceNotice", msg);
+  } catch {
+    /* ignore */
+  }
+};
+// อ่านเวลาหมดอายุจาก payload ของ JWT (แสดงที่ป้าย JWT)
+function tokenExpiry() {
+  try {
+    const payload = JSON.parse(atob(getToken().split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return new Date(payload.exp * 1000);
+  } catch {
+    return null;
+  }
+}
+// เรียก API แล้วโหลดข้อมูลใหม่ + แสดงผล; ถ้าผิดพลาดแสดงข้อความจากเซิร์ฟเวอร์
+async function act(fn, okMsg) {
+  try {
+    const result = await fn();
+    await refresh();
+    if (okMsg) toast(typeof okMsg === "function" ? okMsg(result) : okMsg);
+    return result;
+  } catch (err) {
+    toast(err.message);
+    return undefined;
+  }
+}
+
 /* ---- วันที่ (เก็บเป็น YYYY-MM-DD ตามเวลาเครื่อง) ---- */
 const OTHER = "อื่น ๆ";
 const pad = (n) => String(n).padStart(2, "0");
@@ -155,140 +143,114 @@ const ym = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}`;
 const daysIn = (y, m) => new Date(y, m + 1, 0).getDate();
 const fmtDay = (s) =>
   fromIso(s).toLocaleDateString("th-TH", { day: "numeric", month: "short" });
-const txDay = (x) => (x.date ? fmtDay(x.date) : x.d || "-");
+const fmtDateTime = (isoString) =>
+  isoString
+    ? new Date(isoString).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" })
+    : "ยังไม่เคยเข้าสู่ระบบ";
+const txDay = (x) => (x.date ? fmtDay(x.date) : "-");
 // ชื่อหมวดที่แสดง: “อื่น ๆ · ค่าโทรศัพท์”
 const catLabel = (x) => (x.c === OTHER && x.other ? `${OTHER} · ${x.other}` : x.c);
-// รายการตัวอย่าง: [กี่วันก่อน, ประเภท, หมวด, รายละเอียด, จำนวน, ระบุ(อื่น ๆ)]
-// ยอดรวมแต่ละหมวดเท่ากับ defaultSpent เพื่อให้ทุกหน้าตรงกัน
-const defaultTxRows = [
-  [27, "inc", "รายได้", "เงินจากผู้ปกครอง", 6000],
-  [7, "inc", "รายได้", "สอนพิเศษ", 800],
-  [0, "exp", "อาหาร", "ข้าวกลางวัน", 65],
-  [1, "exp", "อาหาร", "ข้าวมันไก่ + น้ำ", 85],
-  [2, "exp", "อาหาร", "ชาบูกับเพื่อน", 320],
-  [4, "exp", "อาหาร", "กาแฟ", 60],
-  [5, "exp", "อาหาร", "ข้าวเย็น", 90],
-  [7, "exp", "อาหาร", "สั่งเดลิเวอรี่", 210],
-  [9, "exp", "อาหาร", "ข้าวกลางวัน", 70],
-  [11, "exp", "อาหาร", "ของกินเข้าหอ", 450],
-  [13, "exp", "อาหาร", "ข้าวกลางวัน", 65],
-  [15, "exp", "อาหาร", "หมูกระทะ", 280],
-  [18, "exp", "อาหาร", "เดลิเวอรี่", 185],
-  [20, "exp", "อาหาร", "ข้าวกลางวัน", 70],
-  [22, "exp", "อาหาร", "ซูชิ", 250],
-  [25, "exp", "อาหาร", "ข้าวเย็น", 250],
-  [1, "exp", "เดินทาง", "ค่ารถไฟฟ้า", 48],
-  [3, "exp", "เดินทาง", "วินมอเตอร์ไซค์", 30],
-  [6, "exp", "เดินทาง", "ค่ารถไฟฟ้า", 48],
-  [10, "exp", "เดินทาง", "Grab กลับบ้าน", 180],
-  [14, "exp", "เดินทาง", "ค่ารถไฟฟ้า", 96],
-  [19, "exp", "เดินทาง", "เติมบัตรรถเมล์", 100],
-  [24, "exp", "เดินทาง", "ค่ารถไฟฟ้า", 118],
-  [4, "exp", "การเรียน", "ซื้อหนังสือ", 420],
-  [12, "exp", "การเรียน", "ปริ้นรายงาน", 60],
-  [17, "exp", "การเรียน", "อุปกรณ์การเรียน", 250],
-  [23, "exp", "การเรียน", "คอร์สออนไลน์", 250],
-  [5, "exp", "บันเทิง", "ดูหนัง", 260],
-  [16, "exp", "บันเทิง", "Netflix", 169],
-  [21, "exp", "บันเทิง", "ซื้อเกม", 111],
-  [8, "exp", OTHER, "เติมเงินมือถือ", 210, "ค่าโทรศัพท์"],
-];
-const defaultTx = () =>
-  defaultTxRows
-    .map(([ago, t, c, n, a, other]) => ({
-      date: daysAgo(ago),
-      t,
-      c,
-      n,
-      a,
-      ...(other ? { other } : {}),
-    }))
-    .sort((x, y) => y.date.localeCompare(x.date));
-let tx = defaultTx();
-// รายจ่ายประจำตัวอย่าง: ค่าเน็ตครบกำหนดอีก 2 วัน เพื่อให้เห็นการแจ้งเตือน
-function defaultBills() {
-  const now = new Date(),
-    soon = new Date();
-  soon.setDate(now.getDate() + 2);
-  const thisMonth = ym(now),
-    netPaid = soon.getMonth() !== now.getMonth() ? [thisMonth] : [];
-  return [
-    { n: "ค่าหอพัก", a: 2500, day: 1, c: OTHER, other: "ค่าที่พัก", note: "โอนเข้าบัญชีเจ้าของหอ", paid: [thisMonth] },
-    { n: "ค่าอินเทอร์เน็ต", a: 299, day: soon.getDate(), c: OTHER, other: "ค่าอินเทอร์เน็ต", note: "", paid: netPaid },
-    { n: "ค่ารายเดือนมือถือ", a: 199, day: 15, c: OTHER, other: "ค่าโทรศัพท์", note: "", paid: now.getDate() > 15 ? [thisMonth] : [] },
-  ];
-}
-let bills = defaultBills();
-let budgetNotes = {};
-let calMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1),
-  calSel = todayIso();
-const defaultGoals = [
-  { i: "💻", n: "ซื้อโน้ตบุ๊กใหม่", cur: 12500, tar: 25000 },
-  { i: "🏖", n: "เที่ยวกับเพื่อน", cur: 2800, tar: 4000 },
-  { i: "🛟", n: "เงินสำรองฉุกเฉิน", cur: 1500, tar: 5000 },
-];
-let goals = defaultGoals.map((goal) => ({ ...goal }));
+
+/* ---- สถานะในหน้าเว็บ (โหลดจาก API) ---- */
 let cur = null,
   q = "";
-/* ---- helpers ---- */
-const log = (a) => {
-  logs.unshift([now(), cur ? cur.u : "-", a]);
-  writeStorage(LOG_STORAGE_KEY, logs);
-};
-function saveUsers() {
-  writeStorage(USER_STORAGE_KEY, users);
+let cats = [],
+  catIds = {},
+  catBudget = {},
+  catNotes = {};
+let budget = {},
+  budgetNotes = {},
+  startingBalance = 0,
+  spent = {};
+let tx = [],
+  goals = [],
+  bills = [];
+let users = [],
+  logs = [],
+  overview = null;
+let calMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+  calSel = todayIso();
+
+// แปลงข้อมูลจาก API (ชื่อเต็ม) เป็นรูปแบบที่หน้าเว็บใช้
+const fromTx = (x) => ({
+  id: x.id,
+  date: x.date,
+  t: x.type === "income" ? "inc" : "exp",
+  c: x.category,
+  other: x.other || "",
+  n: x.note,
+  a: x.amount,
+});
+const fromGoal = (g) => ({
+  id: g.id,
+  i: g.icon,
+  n: g.name,
+  note: g.note || "",
+  cur: g.current,
+  tar: g.target,
+  created: g.createdAt,
+  done: g.doneAt
+    ? fromIso(g.doneAt).toLocaleDateString("th-TH", { dateStyle: "medium" })
+    : "",
+});
+const fromBill = (b) => ({
+  id: b.id,
+  n: b.name,
+  a: b.amount,
+  day: b.day,
+  c: b.category,
+  other: b.other || "",
+  note: b.note || "",
+  paid: b.paidMonths || [],
+});
+function applyCategories(list) {
+  cats = list.map((c) => c.name);
+  catIds = Object.fromEntries(list.map((c) => [c.name, c.id]));
+  catBudget = Object.fromEntries(list.map((c) => [c.name, c.defaultBudget]));
+  catNotes = Object.fromEntries(list.map((c) => [c.name, c.description || ""]));
 }
-function saveFinance() {
+// ยอดใช้จ่ายแต่ละหมวด คำนวณจากรายการจริง
+function computeSpent() {
+  spent = Object.fromEntries(cats.map((c) => [c, 0]));
+  tx.forEach((x) => {
+    if (x.t === "exp") spent[x.c] = (spent[x.c] || 0) + x.a;
+  });
+}
+async function loadStudent() {
+  const f = await api("GET", "/finance");
+  applyCategories(f.categories);
+  startingBalance = f.startingBalance;
+  budget = Object.fromEntries(f.budgets.map((b) => [b.category, b.amount]));
+  budgetNotes = Object.fromEntries(f.budgets.map((b) => [b.category, b.note]));
+  tx = f.transactions.map(fromTx);
+  goals = f.goals.map(fromGoal);
+  bills = f.bills.map(fromBill);
+  computeSpent();
+}
+async function loadAdmin() {
+  const [u, l, c, o] = await Promise.all([
+    api("GET", "/admin/users"),
+    api("GET", "/admin/logs"),
+    api("GET", "/categories"),
+    api("GET", "/admin/overview"),
+  ]);
+  users = u.map((x) => ({
+    id: x.id,
+    u: x.username,
+    name: x.name,
+    role: x.role,
+    on: x.active,
+    last: fmtDateTime(x.lastLoginAt),
+  }));
+  logs = l.map((x) => [fmtDateTime(x.at), x.username, x.action]);
+  applyCategories(c);
+  overview = o;
+}
+async function refresh() {
   if (!cur) return;
-  writeStorage(`studentFinance:${cur.u}`, {
-    budget,
-    startingBalance,
-    spent,
-    tx,
-    goals,
-    bills,
-    budgetNotes,
-  });
-}
-function loadFinance(user) {
-  applyFinance(user);
-  // หมวดที่แอดมินเพิ่มภายหลัง: ใช้งบเริ่มต้นของหมวดนั้น
-  cats.forEach((category) => {
-    if (!(category in budget)) budget[category] = catBudget[category] ?? 0;
-    if (!(category in spent)) spent[category] = 0;
-  });
-}
-function applyFinance(user) {
-  const saved = readStorage(`studentFinance:${user.u}`, null);
-  if (saved) {
-    budget = saved.budget;
-    startingBalance = saved.startingBalance ?? 3000;
-    spent = saved.spent;
-    tx = saved.tx;
-    goals = saved.goals;
-    bills = saved.bills ?? [];
-    budgetNotes = saved.budgetNotes ?? {};
-    return;
-  }
-  if (user.isNew) {
-    budget = Object.fromEntries(
-      cats.map((category) => [category, catBudget[category] ?? 0]),
-    );
-    startingBalance = 0;
-    spent = Object.fromEntries(cats.map((category) => [category, 0]));
-    tx = [];
-    goals = [];
-    bills = [];
-    budgetNotes = {};
-    return;
-  }
-  budget = { ...defaultBudget };
-  startingBalance = 3000;
-  spent = { ...defaultSpent };
-  tx = defaultTx();
-  goals = defaultGoals.map((goal) => ({ ...goal }));
-  bills = defaultBills();
-  budgetNotes = {};
+  if (cur.role === "admin") await loadAdmin();
+  else await loadStudent();
+  render();
 }
 function toast(m) {
   const t = $("#toast");
@@ -348,6 +310,41 @@ function celebrate() {
 // isGoal: เป้าหมายการออม ยิ่งเต็มยิ่งดี จึงไม่ใช้สีเตือนแบบงบประมาณ
 const bar = (s, b, isGoal = false) =>
   `<div class="prog"><i class="${isGoal ? "" : s > b ? "o" : b > 0 && s / b > 0.8 ? "w" : ""}" style="width:${b > 0 ? Math.min((s / b) * 100, 100) : 0}%"></i></div>`;
+/* ---- วิเคราะห์ข้อมูล ---- */
+// รวมรายจ่าย 7 วันล่าสุด เทียบกับ 7 วันก่อนหน้า
+function weekCompare(week) {
+  const now = week.reduce((s, v) => s + v, 0),
+    prev = [...Array(7)].reduce((s, _, k) => s + dayOut(daysAgo(7 + k)), 0);
+  if (!prev) return `<p class="trend muted">รวม ฿${fmt(now)}</p>`;
+  const pct = Math.round(((now - prev) / prev) * 100),
+    up = pct > 0;
+  return `<p class="trend">รวม ฿${fmt(now)} <span class="${up ? "exp" : "inc"}">${up ? "▲" : "▼"} ${Math.abs(pct)}%</span> <span class="muted">จาก 7 วันก่อนหน้า</span></p>`;
+}
+// คำแนะนำจากข้อมูลจริง: หมวดที่ใช้เกิน/ใกล้เกินงบมากที่สุด
+function adviceText() {
+  const rows = cats
+    .map((c) => ({ c, s: spent[c] || 0, b: budget[c] || 0 }))
+    .filter((r) => r.b > 0)
+    .map((r) => ({ ...r, ratio: r.s / r.b }))
+    .sort((a, b) => b.ratio - a.ratio);
+  const top = rows[0];
+  if (!top || !tx.length) return "เริ่มบันทึกรายรับ–รายจ่ายทุกวัน แล้วระบบจะช่วยวิเคราะห์การใช้เงินให้";
+  const pct = Math.round(top.ratio * 100);
+  if (top.ratio > 1)
+    return `หมวด${top.c}ใช้เกินงบแล้ว ${pct}% (เกิน ฿${fmt(top.s - top.b)}) ลองลดรายจ่ายหมวดนี้ หรือปรับงบให้ตรงกับการใช้จริง`;
+  if (top.ratio >= 0.8)
+    return `หมวด${top.c}ใช้ไปแล้ว ${pct}% ของงบ เหลืออีก ฿${fmt(top.b - top.s)} ควรใช้อย่างระวังในช่วงที่เหลือของเดือน`;
+  return `ใช้จ่ายอยู่ในงบทุกหมวด หมวดที่ใช้มากที่สุดคือ${top.c} (${pct}% ของงบ) รักษาวินัยแบบนี้ต่อไป 👍`;
+}
+// คาดการณ์วันที่จะออมครบ จากอัตราการออมเฉลี่ยต่อวันตั้งแต่เริ่มตั้งเป้าหมาย
+function goalEta(g) {
+  if (!g.created || g.cur <= 0) return "⏳ เติมเงินครั้งแรกเพื่อดูวันที่คาดว่าจะครบ";
+  const days = Math.max(1, Math.round((Date.now() - new Date(g.created)) / 864e5)),
+    rate = g.cur / days,
+    eta = new Date();
+  eta.setDate(eta.getDate() + Math.ceil((g.tar - g.cur) / rate));
+  return `📅 คาดว่าจะครบ ${eta.toLocaleDateString("th-TH", { dateStyle: "medium" })} (ออมเฉลี่ย ฿${fmt(Math.round(rate))}/วัน)`;
+}
 /* ---- student views ---- */
 function sDash() {
   const inc =
@@ -374,9 +371,9 @@ function sDash() {
  ${remindHtml(true)}
  <div class="qgrid"><button onclick="go('tx')"><span class="ic">➕</span>บันทึกรายการ</button><button onclick="go('bud')"><span class="ic">🎯</span>ตั้งงบประมาณ</button><button onclick="go('goal')"><span class="ic">🐷</span>เป้าหมายออม</button></div></div>
  ${miniCal()}</div>
- <div class="grid g2"><div class="card"><h3>📈 รายจ่าย 7 วันล่าสุด (บาท)</h3><div class="bars">${week.map((v, i) => `<div><i style="height:${(v / mx) * 125}px;--i:${i}"></i>${wd[i]}<br>${v}</div>`).join("")}</div></div>
+ <div class="grid g2"><div class="card"><h3>📈 รายจ่าย 7 วันล่าสุด (บาท)</h3>${weekCompare(week)}<div class="bars">${week.map((v, i) => `<div><i style="height:${(v / mx) * 125}px;--i:${i}"></i>${wd[i]}<br>${v}</div>`).join("")}</div></div>
  <div class="card"><h3>🥧 สัดส่วนรายจ่ายตามหมวดหมู่</h3><div class="donutwrap"><div class="donut" style="background:conic-gradient(${g})"></div><div class="legend">${keys.map((k, i) => `<div><span style="background:${colors[i % 6]}"></span>${escapeHtml(k)} ฿${fmt(spent[k])}</div>`).join("")}</div></div></div></div>
- <div class="tip"><b>💡 ข้อแนะนำทางการเงิน (AI)</b><br>ค่าอาหารเดือนนี้ใช้ไปแล้วกว่า 80% ของงบ แนะนำลดการสั่งเดลิเวอรี่ 2 ครั้งต่อสัปดาห์ จะประหยัดได้ราว 400 บาท</div>`;
+ <div class="tip"><b>💡 ข้อแนะนำทางการเงิน</b><br>${escapeHtml(adviceText())}</div>`;
 }
 /* ---- ฟอร์มหมวดหมู่ + ช่อง “ระบุ” เมื่อเลือกอื่น ๆ ---- */
 const catOptions = () =>
@@ -405,8 +402,6 @@ const noteLine = (text) =>
   text ? `<small class="note">📝 ${escapeHtml(text)}</small>` : "";
 const dayOut = (d) =>
   tx.filter((x) => x.t === "exp" && x.date === d).reduce((s, x) => s + x.a, 0);
-const sortTx = () =>
-  tx.sort((x, y) => (y.date || "").localeCompare(x.date || ""));
 function sTx() {
   return `<div class="card"><h3>✍️ บันทึกรายการใหม่</h3><form class="inl" onsubmit="addTx(event)">
  <select id="f-type" aria-label="ประเภท" onchange="$('#f-cat').disabled=this.value==='inc';toggleOther('f-cat','f-other')"><option value="exp">รายจ่าย</option><option value="inc">รายได้</option></select>
@@ -419,7 +414,7 @@ function sTx() {
      ? tx
          .map(
            (x, i) => `<div class="tx"><div class="ic">${ICON[x.c] || "🏷"}</div><div class="m">${escapeHtml(x.n)}<small>${escapeHtml(catLabel(x))} · ${escapeHtml(txDay(x))}</small></div>
- <b class="${x.t}">${x.t === "exp" ? "−" : "+"}฿${fmt(x.a)}</b><button class="sm" onclick="delTx(${i})">ลบ</button></div>`,
+ <b class="${x.t}">${x.t === "exp" ? "−" : "+"}฿${fmt(x.a)}</b><button class="sm" onclick="delTx(${x.id})">ลบ</button></div>`,
          )
          .join("")
      : `<p class="muted">ยังไม่มีรายการ เริ่มบันทึกรายการแรกด้านบนได้เลย</p>`
@@ -574,7 +569,7 @@ function dayForm() {
  ${future ? `<small class="muted">วันนี้ยังไม่ถึง จึงตั้งได้เฉพาะรายจ่ายประจำ</small>` : ""}
  <button class="pri block">บันทึก</button></form>`;
 }
-function addDayTx(e) {
+async function addDayTx(e) {
   e.preventDefault();
   const future = calSel > todayIso(),
     t = future ? "exp" : $("#d-type").value,
@@ -584,32 +579,31 @@ function addDayTx(e) {
   const n = $("#d-note").value.trim(),
     a = Number($("#d-amt").value),
     repeat = t === "exp" && (future || $("#d-rep").checked);
-  if (!future) {
-    tx.push({ date: calSel, t, c, ...(other ? { other } : {}), n, a });
-    sortTx();
-    if (t === "exp") spent[c] = (spent[c] || 0) + a;
-  }
-  if (repeat) {
-    const d = fromIso(calSel),
-      now = new Date(),
-      thisMonth = ym(now),
-      key = ym(d),
-      paid = [];
-    if (!future) paid.push(key); // งวดของวันที่เลือกจ่ายไปแล้วในรายการนี้
-    // เริ่มเดือนหน้า ถ้าวันจ่ายของเดือนนี้ผ่านไปแล้ว หรือเลือกวันในเดือนถัดไป
-    const passed = dueDay({ day: d.getDate() }, now.getFullYear(), now.getMonth()) < now.getDate();
-    if ((key < thisMonth && passed) || key > thisMonth) paid.push(thisMonth);
-    bills.push({ n, a, day: d.getDate(), c, other, note: "", paid: [...new Set(paid)] });
-  }
-  saveFinance();
-  render();
-  toast(
-    future
+  await act(async () => {
+    if (!future) {
+      await api("POST", "/transactions", {
+        type: t === "inc" ? "income" : "expense", category: c, other, note: n, amount: a, date: calSel,
+      });
+    }
+    if (repeat) {
+      const d = fromIso(calSel),
+        now = new Date(),
+        thisMonth = ym(now),
+        key = ym(d),
+        paid = [];
+      if (!future) paid.push(key); // งวดของวันที่เลือกจ่ายไปแล้วในรายการนี้
+      // เริ่มเดือนหน้า ถ้าวันจ่ายของเดือนนี้ผ่านไปแล้ว หรือเลือกวันในเดือนถัดไป
+      const passed = dueDay({ day: d.getDate() }, now.getFullYear(), now.getMonth()) < now.getDate();
+      if ((key < thisMonth && passed) || key > thisMonth) paid.push(thisMonth);
+      await api("POST", "/bills", {
+        name: n, amount: a, day: d.getDate(), category: c, other, note: "", paidMonths: [...new Set(paid)],
+      });
+    }
+  }, future
       ? `ตั้ง “${n}” เป็นรายจ่ายประจำทุกวันที่ ${fromIso(calSel).getDate()} แล้ว`
       : repeat
         ? `บันทึก “${n}” และตั้งเป็นรายจ่ายประจำแล้ว`
-        : `บันทึก “${n}” แล้ว`,
-  );
+        : `บันทึก “${n}” แล้ว`);
 }
 function billsCard() {
   return `<div class="card" style="margin-top:16px"><h3>📌 รายจ่ายประจำ</h3>
@@ -619,7 +613,7 @@ function billsCard() {
      const nd = nextDue(b);
      return `<div class="tx bill"><div class="ic">📌</div><div class="m">${escapeHtml(b.n)}<small>${escapeHtml(catLabel(b))} · ทุกวันที่ ${b.day}</small>${noteLine(b.note)}</div>
  <div class="bill-r"><b>฿${fmt(b.a)}</b><small class="${nd.days < 0 ? "exp" : nd.days <= 3 ? "warn" : "muted"}">${dueText(nd.days)}</small></div>
- <button class="sm" onclick="payBill(${i})">✓ จ่ายแล้ว</button><button class="sm" onclick="delBill(${i})">ลบ</button></div>`;
+ <button class="sm" onclick="payBill(${b.id})">✓ จ่ายแล้ว</button><button class="sm" onclick="delBill(${b.id})">ลบ</button></div>`;
    })
    .join("")}</div>`;
 }
@@ -634,22 +628,13 @@ function calNav(dir) {
   calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + dir, 1);
   rerenderCal();
 }
-function payBill(i) {
-  const b = bills[i],
-    nd = nextDue(b);
-  tx.push({ date: todayIso(), t: "exp", c: b.c, ...(b.other ? { other: b.other } : {}), n: `${b.n} (รายจ่ายประจำ)`, a: b.a });
-  sortTx();
-  spent[b.c] = (spent[b.c] || 0) + b.a;
-  b.paid.push(nd.key);
-  saveFinance();
-  render();
-  toast(`บันทึกการจ่าย “${b.n}” ฿${fmt(b.a)} แล้ว`);
+async function payBill(id) {
+  const b = bills.find((x) => x.id === id);
+  await act(() => api("POST", `/bills/${id}/pay`, { month: nextDue(b).key }), `บันทึกการจ่าย “${b.n}” ฿${fmt(b.a)} แล้ว`);
 }
-function delBill(i) {
-  const [b] = bills.splice(i, 1);
-  saveFinance();
-  render();
-  toast(`ลบ “${b.n}” แล้ว`);
+async function delBill(id) {
+  const b = bills.find((x) => x.id === id);
+  await act(() => api("DELETE", `/bills/${id}`), `ลบ “${b.n}” แล้ว`);
 }
 function sGoal() {
   return `<div class="card"><h3>➕ เพิ่มเป้าหมายการออม</h3><form class="inl" onsubmit="addSavingsGoal(event)">
@@ -663,8 +648,8 @@ function sGoal() {
            if (isDone(x)) return ""; // ครบแล้วย้ายไปหน้าความสำเร็จ
            const p = Math.round((x.cur / x.tar) * 100),
              left = x.tar - x.cur;
-           return `<div class="card"><h3>${x.i} ${escapeHtml(x.n)}</h3>${noteLine(x.note)}<div class="row"><span>ออมแล้ว ฿${fmt(x.cur)}</span><span>เป้าหมาย ฿${fmt(x.tar)}</span></div>${bar(x.cur, x.tar, true)}<div class="row"><small>สำเร็จ ${p}%</small><small>ขาดอีก ฿${fmt(left)}</small></div>
- <form class="inl contribution-form" onsubmit="addSavings(event, ${index})"><input type="number" min="1" max="${left}" step="1" placeholder="เติมได้สูงสุด ฿${fmt(left)}" aria-label="จำนวนเงินที่ต้องการเติม" required><button class="pri">เติมเงิน</button></form></div>`;
+           return `<div class="card"><h3>${x.i} ${escapeHtml(x.n)}</h3>${noteLine(x.note)}<div class="row"><span>ออมแล้ว ฿${fmt(x.cur)}</span><span>เป้าหมาย ฿${fmt(x.tar)}</span></div>${bar(x.cur, x.tar, true)}<div class="row"><small>สำเร็จ ${p}%</small><small>ขาดอีก ฿${fmt(left)}</small></div><small class="eta">${goalEta(x)}</small>
+ <form class="inl contribution-form" onsubmit="addSavings(event, ${x.id})"><input type="number" min="1" max="${left}" step="1" placeholder="เติมได้สูงสุด ฿${fmt(left)}" aria-label="จำนวนเงินที่ต้องการเติม" required><button class="pri">เติมเงิน</button></form></div>`;
          })
          .join("")}</div>`
      : `<div class="card empty"><span class="big">🐷</span><b>ยังไม่มีเป้าหมายที่กำลังออม</b><small>เพิ่มเป้าหมายใหม่ด้านบนเพื่อเริ่มออมเงิน</small></div>`
@@ -687,99 +672,84 @@ function sAch() {
    )
    .join("")}</div>`;
 }
-function setBudget(e) {
+async function setBudget(e) {
   e.preventDefault();
   const category = $("#budget-cat").value,
     note = $("#budget-note").value.trim();
-  budget[category] = Number($("#budget-amount").value);
-  if (note) budgetNotes[category] = note; // เว้นว่าง = ใช้รายละเอียดเดิม
-  saveFinance();
-  render();
-  toast(`ตั้งงบประมาณหมวด${category}แล้ว`);
+  await act(
+    () => api("PUT", `/budgets/${encodeURIComponent(category)}`, { amount: Number($("#budget-amount").value), note }),
+    `ตั้งงบประมาณหมวด${category}แล้ว`,
+  );
 }
-function addSavingsGoal(e) {
+async function addSavingsGoal(e) {
   e.preventDefault();
-  goals.push({
-    i: "🐷",
-    n: $("#goal-name").value.trim(),
-    note: $("#goal-note").value.trim(),
-    cur: 0,
-    tar: Number($("#goal-target").value),
-  });
-  saveFinance();
-  render();
-  toast("เพิ่มเป้าหมายการออมแล้ว");
+  await act(
+    () => api("POST", "/goals", {
+      name: $("#goal-name").value.trim(),
+      note: $("#goal-note").value.trim(),
+      target: Number($("#goal-target").value),
+    }),
+    "เพิ่มเป้าหมายการออมแล้ว",
+  );
 }
-function addSavings(e, index) {
+async function addSavings(e, id) {
   e.preventDefault();
-  const amount = Number(e.currentTarget.querySelector("input").value),
-    goal = goals[index];
-  if (!goal || isDone(goal)) return toast("เป้าหมายนี้ออมครบแล้ว เติมเงินเพิ่มไม่ได้");
-  const left = goal.tar - goal.cur;
-  if (!(amount > 0)) return toast("กรุณาใส่จำนวนเงินมากกว่า 0");
-  if (amount > left) return toast(`เติมได้สูงสุด ฿${fmt(left)} เท่านั้น`);
-  goal.cur += amount;
-  if (isDone(goal)) {
-    goal.done = new Date().toLocaleDateString("th-TH", { dateStyle: "medium" });
-  }
-  saveFinance();
-  render();
-  if (isDone(goal)) {
+  const amount = Number(e.currentTarget.querySelector("input").value);
+  const updated = await act(() => api("POST", `/goals/${id}/contributions`, { amount }));
+  if (!updated) return;
+  if (updated.doneAt) {
     go("ach");
     celebrate();
-    toast(`🎉 ยินดีด้วย! ออมครบเป้าหมาย “${goal.n}” แล้ว`);
+    toast(`🎉 ยินดีด้วย! ออมครบเป้าหมาย “${updated.name}” แล้ว`);
   } else {
     toast("เติมเงินเข้าเป้าหมายแล้ว");
   }
 }
-function addTx(e) {
+async function addTx(e) {
   e.preventDefault();
   const t = $("#f-type").value,
-    a = +$("#f-amt").value,
     c = t === "inc" ? "รายได้" : $("#f-cat").value,
     date = $("#f-date").value || todayIso(),
     other = readOther(c, "f-other");
   if (other === null) return;
   if (date > todayIso()) return toast("บันทึกรายการล่วงหน้าไม่ได้");
-  tx.push({ date, t, c, ...(other ? { other } : {}), n: $("#f-note").value.trim(), a });
-  sortTx();
-  if (t === "exp") spent[c] = (spent[c] || 0) + a;
-  saveFinance();
-  render();
-  toast("บันทึกรายการเรียบร้อย");
+  await act(
+    () => api("POST", "/transactions", {
+      type: t === "inc" ? "income" : "expense", category: c, other,
+      note: $("#f-note").value.trim(), amount: Number($("#f-amt").value), date,
+    }),
+    "บันทึกรายการเรียบร้อย",
+  );
 }
-function delTx(i) {
-  const x = tx[i];
-  if (x.t === "exp" && spent[x.c]) spent[x.c] -= x.a;
-  tx.splice(i, 1);
-  saveFinance();
-  render();
+async function delTx(id) {
+  await act(() => api("DELETE", `/transactions/${id}`), "ลบรายการแล้ว");
 }
 /* ---- admin views ---- */
 function aDash() {
-  const act = users.filter((u) => u.on).length,
-    m = [12, 18, 25, 31, 42, 57],
-    mm = ["พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค."],
-    sh = [
-      ["อาหาร", 42],
-      ["เดินทาง", 21],
-      ["การเรียน", 17],
-      ["บันเทิง", 12],
-      ["อื่น ๆ", 8],
-    ];
+  // ทุกตัวเลขมาจาก GET /api/admin/overview (คำนวณจากข้อมูลจริง)
+  const o = overview,
+    m = o.newUsersByMonth,
+    mx = Math.max(...m.map((x) => x.count), 1),
+    monthName = (k) => fromIso(`${k}-01`).toLocaleDateString("th-TH", { month: "short" });
   return `<div class="grid g4" style="margin-top:0">${[
-    ["👥", "ผู้ใช้ทั้งหมด", 116 + users.length],
-    ["✅", "ผู้ใช้ที่ใช้งานอยู่", 116 + act],
-    ["🔁", "ธุรกรรมวันนี้", 342],
-    ["🟢", "สถานะระบบ", "ปกติ"],
+    ["👥", "ผู้ใช้ทั้งหมด", o.totalUsers],
+    ["✅", "ผู้ใช้ที่ใช้งานอยู่", o.activeUsers],
+    ["🔁", "ธุรกรรมวันนี้", o.transactionsToday],
+    ["🧾", "ธุรกรรมทั้งหมด", o.totalTransactions],
   ]
     .map(
       (k) =>
-        `<div class="card kpi"><span class="ic">${k[0]}</span><div><small>${k[1]}</small><br><b ${typeof k[2] === "number" ? countAttr(k[2]) : ""}>${k[2]}</b></div></div>`,
+        `<div class="card kpi"><span class="ic">${k[0]}</span><div><small>${k[1]}</small><br><b ${countAttr(k[2])}>${fmt(k[2])}</b></div></div>`,
     )
     .join("")}</div>
- <div class="grid g2"><div class="card"><h3>👥 ผู้ใช้ใหม่รายเดือน</h3><div class="bars">${m.map((v, i) => `<div><i style="height:${v * 2}px;--i:${i}"></i>${mm[i]}<br>${v}</div>`).join("")}</div></div>
- <div class="card"><h3>📊 สัดส่วนการใช้งานตามหมวดหมู่ (%)</h3>${sh.map((s) => `<div class="item"><div class="row"><span>${s[0]}</span><span>${s[1]}%</span></div>${bar(s[1], 100)}</div>`).join("")}</div></div>`;
+ <div class="grid g2"><div class="card"><h3>👥 ผู้ใช้ใหม่รายเดือน</h3><div class="bars">${m.map((v, i) => `<div><i style="height:${(v.count / mx) * 125}px;--i:${i}"></i>${monthName(v.month)}<br>${v.count}</div>`).join("")}</div></div>
+ <div class="card"><h3>📊 สัดส่วนรายจ่ายตามหมวดหมู่ (ทุกผู้ใช้)</h3>${
+   o.categoryShare.length
+     ? o.categoryShare
+         .map((s) => `<div class="item"><div class="row"><span>${escapeHtml(s.category)}</span><span>${s.percent}% · ฿${fmt(s.amount)}</span></div>${bar(s.percent, 100, true)}</div>`)
+         .join("")
+     : `<p class="muted">ยังไม่มีรายจ่ายในระบบ</p>`
+ }</div></div>`;
 }
 function uRows() {
   return users
@@ -788,7 +758,7 @@ function uRows() {
       (
         u,
       ) => `<tr><td>${escapeHtml(u.name)}</td><td>${escapeHtml(u.u)}</td><td>${ROLE[u.role]}</td>
- <td><span class="st ${u.on ? "ok" : "off"}">${u.on ? "ใช้งาน" : "ระงับ"}</span></td><td>${escapeHtml(u.last)}</td><td><button class="sm" onclick="togUser('${u.u}')">${u.on ? "⏸ ระงับ" : "▶️ เปิดใช้งาน"}</button><button class="sm" onclick="resetPw('${u.u}')">🔑 รีเซ็ตรหัสผ่าน</button><button class="sm" onclick="setRole('${u.u}')">🔄 เปลี่ยนบทบาท</button></td></tr>`,
+ <td><span class="st ${u.on ? "ok" : "off"}">${u.on ? "ใช้งาน" : "ระงับ"}</span></td><td>${escapeHtml(u.last)}</td><td><button class="sm" onclick="togUser(${u.id})">${u.on ? "⏸ ระงับ" : "▶️ เปิดใช้งาน"}</button><button class="sm" onclick="resetPw(${u.id})">🔑 รีเซ็ตรหัสผ่าน</button><button class="sm" onclick="setRole(${u.id})">🔄 เปลี่ยนบทบาท</button></td></tr>`,
     )
     .join("");
 }
@@ -798,81 +768,49 @@ function aUsers() {
  <div class="card scroll" style="margin-top:16px"><div class="row" style="align-items:center;margin-bottom:10px"><h3 style="margin:0">👥 รายชื่อผู้ใช้</h3><input placeholder="ค้นหาผู้ใช้" value="${escapeHtml(q)}" oninput="q=this.value;$('#u-body').innerHTML=uRows()"></div>
  <table><thead><tr><th>ชื่อ</th><th>ชื่อผู้ใช้</th><th>บทบาท</th><th>สถานะ</th><th>เข้าสู่ระบบล่าสุด</th><th>การจัดการ</th></tr></thead><tbody id="u-body">${uRows()}</tbody></table></div>`;
 }
-function togUser(n) {
-  const u = users.find((x) => x.u === n);
-  if (u === cur) return toast("ไม่สามารถระงับบัญชีของตนเองได้");
-  u.on = !u.on;
-  saveUsers();
-  log((u.on ? "เปิดใช้งาน" : "ระงับ") + `บัญชี ${n}`);
-  render();
-  toast(u.on ? "เปิดใช้งานบัญชีแล้ว" : "ระงับบัญชีแล้ว");
+async function togUser(id) {
+  const u = users.find((x) => x.id === id);
+  if (u.id === cur.id) return toast("ไม่สามารถระงับบัญชีของตนเองได้");
+  await act(() => api("PATCH", "/admin/users/" + id, { active: !u.on }), u.on ? "ระงับบัญชีแล้ว" : "เปิดใช้งานบัญชีแล้ว");
 }
-function resetPw(n) {
-  users.find((x) => x.u === n).pw = "1234";
-  saveUsers();
-  log(`รีเซ็ตรหัสผ่านของ ${n}`);
-  render();
-  toast("รีเซ็ตรหัสผ่านเป็นค่าเริ่มต้นแล้ว");
+async function resetPw(id) {
+  await act(() => api("POST", "/admin/users/" + id + "/reset-password"), (r) => r.message);
 }
-function setRole(n) {
-  const u = users.find((x) => x.u === n);
-  if (u === cur) return toast("ไม่สามารถเปลี่ยนบทบาทของตนเองได้");
-  u.role = u.role === "admin" ? "student" : "admin";
-  saveUsers();
-  log(`เปลี่ยนบทบาท ${n} เป็น${ROLE[u.role]}`);
-  render();
-  toast("เปลี่ยนบทบาทแล้ว");
+async function setRole(id) {
+  const u = users.find((x) => x.id === id);
+  if (u.id === cur.id) return toast("ไม่สามารถเปลี่ยนบทบาทของตนเองได้");
+  await act(() => api("PATCH", "/admin/users/" + id, { role: u.role === "admin" ? "student" : "admin" }), "เปลี่ยนบทบาทแล้ว");
 }
-function addUser(e) {
+async function addUser(e) {
   e.preventDefault();
-  const n = $("#n-user").value.trim().toLowerCase();
-  if (!/^[a-z0-9_-]{3,24}$/.test(n)) {
-    return toast("ชื่อผู้ใช้ต้องมี 3–24 ตัว และใช้ได้เฉพาะ a-z, 0-9, _ หรือ -");
-  }
-  if (users.some((u) => u.u === n)) return toast("ชื่อผู้ใช้นี้มีอยู่แล้ว");
-  users.push({
-    u: n,
-    pw: "1234",
-    role: $("#n-role").value,
-    name: $("#n-name").value,
-    nickname: $("#n-name").value,
-    on: true,
-    isNew: true,
-    last: "ยังไม่เคยเข้าสู่ระบบ",
-  });
-  saveUsers();
-  log(`เพิ่มผู้ใช้ ${n}`);
-  render();
-  toast("เพิ่มผู้ใช้เรียบร้อย (รหัสผ่านเริ่มต้น 1234)");
+  await act(
+    () =>
+      api("POST", "/admin/users", {
+        name: $("#n-name").value.trim(),
+        username: $("#n-user").value.trim().toLowerCase(),
+        role: $("#n-role").value,
+      }),
+    "เพิ่มผู้ใช้เรียบร้อย (รหัสผ่านเริ่มต้น 1234)",
+  );
 }
 function aCats() {
   return `<div class="grid g2" style="margin-top:0"><div class="card"><h3>➕ เพิ่มหมวดหมู่</h3><form class="inl" onsubmit="addCat(event)"><input id="c-name" placeholder="ชื่อหมวดหมู่" required><input id="c-bud" type="number" min="0" placeholder="งบเริ่มต้น (บาท)" required><input id="c-desc" maxlength="60" placeholder="คำอธิบาย (ไม่บังคับ) เช่น ค่าเช่าหอ ค่าน้ำไฟ"><button class="pri">เพิ่ม</button></form></div>
- <div class="card"><h3>🏷 หมวดหมู่ทั้งหมด</h3>${cats.map((c, i) => `<div class="tx"><div class="ic">${ICON[c] || "🏷"}</div><div class="m">${escapeHtml(c)}<small>งบเริ่มต้น ฿${fmt(catBudget[c] || 0)}</small>${noteLine(catNotes[c])}</div><button class="sm" onclick="delCat(${i})">ลบ</button></div>`).join("")}</div></div>`;
+ <div class="card"><h3>🏷 หมวดหมู่ทั้งหมด</h3>${cats.map((c, i) => `<div class="tx"><div class="ic">${ICON[c] || "🏷"}</div><div class="m">${escapeHtml(c)}<small>งบเริ่มต้น ฿${fmt(catBudget[c] || 0)}</small>${noteLine(catNotes[c])}</div><button class="sm" onclick="delCat(${catIds[c]})">ลบ</button></div>`).join("")}</div></div>`;
 }
-function addCat(e) {
+async function addCat(e) {
   e.preventDefault();
-  const n = $("#c-name").value.trim();
-  if (cats.includes(n)) return toast("มีหมวดหมู่นี้แล้ว");
-  cats.push(n);
-  catBudget[n] = +$("#c-bud").value;
-  const desc = $("#c-desc").value.trim();
-  if (desc) catNotes[n] = desc;
-  writeStorage(CATEGORY_STORAGE_KEY, cats);
-  writeStorage(CAT_BUDGET_STORAGE_KEY, catBudget);
-  writeStorage(CAT_NOTE_STORAGE_KEY, catNotes);
-  log(`เพิ่มหมวดหมู่ “${n}”`);
-  render();
-  toast("เพิ่มหมวดหมู่แล้ว");
+  await act(
+    () =>
+      api("POST", "/categories", {
+        name: $("#c-name").value.trim(),
+        defaultBudget: Number($("#c-bud").value),
+        description: $("#c-desc").value.trim(),
+      }),
+    "เพิ่มหมวดหมู่แล้ว",
+  );
 }
-function delCat(i) {
-  log(`ลบหมวดหมู่ “${cats[i]}”`);
-  const [category] = cats.splice(i, 1);
-  delete catBudget[category];
-  delete catNotes[category];
-  writeStorage(CATEGORY_STORAGE_KEY, cats);
-  writeStorage(CAT_BUDGET_STORAGE_KEY, catBudget);
-  writeStorage(CAT_NOTE_STORAGE_KEY, catNotes);
-  render();
+async function delCat(id) {
+  await act(() => api("DELETE", "/categories/" + id), "ลบหมวดหมู่แล้ว");
 }
 function aLog() {
   return `<div class="card scroll"><h3>📋 บันทึกกิจกรรมของระบบ (Audit Log)</h3><table><thead><tr><th>เวลา</th><th>ผู้ใช้</th><th>กิจกรรม</th></tr></thead><tbody>${logs.map((l) => `<tr><td>${escapeHtml(l[0])}</td><td>${escapeHtml(l[1])}</td><td>${escapeHtml(l[2])}</td></tr>`).join("")}</tbody></table></div>`;
@@ -906,114 +844,109 @@ function go(p) {
     : NAV[cur.role].find((n) => n[0] === p)[1];
   playEnter($("#" + p));
 }
-const fakeJWT = () =>
-  "eyJhbGciOiJIUzI1NiJ9." + btoa(String(Date.now())).replace(/=/g, "") + ".sig";
+/* ---- หน้าเข้าสู่ระบบ / สมัครสมาชิก ---- */
+function showError(el, msg) {
+  el.textContent = msg;
+  el.classList.remove("hide");
+}
 const loginForm = $("#loginform");
 if (loginForm) {
-  loginForm.onsubmit = (e) => {
+  try {
+    const notice = sessionStorage.getItem("studentFinanceNotice");
+    if (notice) {
+      showError($("#l-err"), notice);
+      sessionStorage.removeItem("studentFinanceNotice");
+    }
+  } catch {
+    /* ignore */
+  }
+  loginForm.onsubmit = async (e) => {
     e.preventDefault();
-    const u = users.find(
-        (x) => x.u === $("#l-user").value.trim().toLowerCase(),
-      ),
-      er = $("#l-err");
-    if (!u || u.pw !== $("#l-pass").value) {
-      er.textContent = "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง";
-      return er.classList.remove("hide");
+    const btn = loginForm.querySelector("button");
+    btn.disabled = true;
+    try {
+      const r = await api("POST", "/auth/login", {
+        username: $("#l-user").value.trim().toLowerCase(),
+        password: $("#l-pass").value,
+      });
+      setToken(r.token);
+      window.location.href = "index.html";
+    } catch (err) {
+      showError($("#l-err"), err.message);
+      btn.disabled = false;
     }
-    if (!u.on) {
-      er.textContent = "บัญชีนี้ถูกระงับ โปรดติดต่อผู้ดูแลระบบ";
-      return er.classList.remove("hide");
-    }
-    u.last = "วันนี้ " + now();
-    saveUsers();
-    cur = u;
-    log("เข้าสู่ระบบ");
-    cur = null;
-    sessionStorage.setItem("studentFinanceUser", u.u);
-    window.location.href = "index.html";
   };
 }
 const registerForm = $("#registerform");
 if (registerForm) {
-  registerForm.onsubmit = (e) => {
+  registerForm.onsubmit = async (e) => {
     e.preventDefault();
-    const username = $("#r-user").value.trim().toLowerCase(),
-      email = $("#r-email").value.trim().toLowerCase(),
-      error = $("#r-err");
-    if (!/^[a-z0-9_-]{3,24}$/.test(username)) {
-      error.textContent =
-        "ชื่อผู้ใช้ต้องมี 3–24 ตัว และใช้ได้เฉพาะ a-z, 0-9, _ หรือ -";
-      return error.classList.remove("hide");
-    }
-    if (users.some((user) => user.u === username)) {
-      error.textContent = "ชื่อผู้ใช้นี้มีอยู่แล้ว";
-      return error.classList.remove("hide");
-    }
-    if (
-      users.some((user) => user.email && user.email.toLowerCase() === email)
-    ) {
-      error.textContent = "อีเมลนี้มีบัญชีอยู่แล้ว";
-      return error.classList.remove("hide");
-    }
+    const error = $("#r-err");
     if ($("#r-pass").value !== $("#r-confirm").value) {
-      error.textContent = "รหัสผ่านและการยืนยันรหัสผ่านไม่ตรงกัน";
-      return error.classList.remove("hide");
+      return showError(error, "รหัสผ่านและการยืนยันรหัสผ่านไม่ตรงกัน");
     }
-    const user = {
-      u: username,
-      pw: $("#r-pass").value,
-      role: "student",
-      name: `${$("#r-first").value.trim()} ${$("#r-last").value.trim()}`,
-      nickname: $("#r-nick").value.trim(),
-      phone: $("#r-phone").value.trim(),
-      email,
-      address: $("#r-address").value.trim(),
-      on: true,
-      isNew: true,
-      last: "ยังไม่เคยเข้าสู่ระบบ",
-    };
-    users.push(user);
-    cur = user;
-    log("สมัครสมาชิก");
-    cur = null;
-    saveUsers();
-    sessionStorage.setItem("studentFinanceUser", user.u);
-    window.location.href = "index.html";
+    try {
+      const r = await api("POST", "/auth/register", {
+        firstName: $("#r-first").value.trim(),
+        lastName: $("#r-last").value.trim(),
+        nickname: $("#r-nick").value.trim(),
+        phone: $("#r-phone").value.trim(),
+        email: $("#r-email").value.trim(),
+        address: $("#r-address").value.trim(),
+        username: $("#r-user").value.trim().toLowerCase(),
+        password: $("#r-pass").value,
+      });
+      setToken(r.token);
+      window.location.href = "index.html";
+    } catch (err) {
+      showError(error, err.message);
+    }
   };
 }
+
+/* ---- หน้าหลัก ---- */
 const app = $("#app");
-if (app) {
-  const username = sessionStorage.getItem("studentFinanceUser");
-  cur = users.find((user) => user.u === username && user.on);
-  if (!cur) {
-    sessionStorage.removeItem("studentFinanceUser");
-    window.location.replace("login.html");
-  } else {
-    loadFinance(cur);
-    $("#who").textContent = cur.nickname || cur.name;
-    $("#rolelbl").textContent = ROLE[cur.role];
-    $("#av").textContent = (cur.nickname || cur.name)[0];
-    $("#jwt").title =
-      "JWT: " + "******" + btoa(String(Date.now())).replace(/=/g, "") + ".sig";
-    $("#date").textContent = new Date().toLocaleDateString("th-TH", {
-      dateStyle: "long",
-    });
-    $("#nav").innerHTML = NAV[cur.role]
-      .map(
-        (n) =>
-          `<button data-p="${n[0]}" onclick="go('${n[0]}')"><span class="ni">${n[2]}</span>${n[1]}</button>`,
-      )
-      .join("");
-    render();
-    go(NAV[cur.role][0][0]);
+async function start() {
+  if (!getToken()) return window.location.replace("login.html");
+  try {
+    cur = await api("GET", "/auth/me");
+    if (cur.role === "admin") await loadAdmin();
+    else await loadStudent();
+  } catch (err) {
+    setToken(null);
+    alertLater(err.message);
+    return window.location.replace("login.html");
   }
+  $("#who").textContent = cur.nickname || cur.name;
+  $("#rolelbl").textContent = ROLE[cur.role];
+  $("#av").textContent = (cur.nickname || cur.name)[0];
+  // ป้ายแสดงสถานะจริง: HTTPS เฉพาะเมื่อเปิดผ่าน https และเวลาหมดอายุของ JWT
+  $("#https").classList.toggle("hide", location.protocol !== "https:");
+  const exp = tokenExpiry();
+  $("#jwt").title = exp
+    ? `JWT หมดอายุ ${exp.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })} น.`
+    : "JWT";
+  $("#date").textContent = new Date().toLocaleDateString("th-TH", { dateStyle: "long" });
+  $("#nav").innerHTML = NAV[cur.role]
+    .map(
+      (n) =>
+        `<button data-p="${n[0]}" onclick="go('${n[0]}')"><span class="ni">${n[2]}</span>${n[1]}</button>`,
+    )
+    .join("");
+  render();
+  go(NAV[cur.role][0][0]);
+  app.classList.remove("loading");
 }
+if (app) start();
 const logoutButton = $("#logout");
 if (logoutButton && app) {
-  logoutButton.onclick = () => {
-    log("ออกจากระบบ");
-    cur = null;
-    sessionStorage.removeItem("studentFinanceUser");
+  logoutButton.onclick = async () => {
+    try {
+      await api("POST", "/auth/logout");
+    } catch {
+      /* ออกจากระบบต่อแม้เรียกไม่สำเร็จ */
+    }
+    setToken(null);
     window.location.href = "login.html";
   };
 }

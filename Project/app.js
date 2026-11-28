@@ -558,14 +558,62 @@ function dayDetail() {
           .join("") +
         `<div class="row day-total"><span>รวมรายจ่ายวันนี้</span><b>฿${fmt(dayOut(calSel))}</b></div>`
       : `<p class="muted">ไม่มีรายการในวันนี้ 🌱</p>`
-  }</div>`;
+  }${dayForm()}</div>`;
+}
+// ฟอร์มเพิ่มรายการของวันที่เลือก (ติ๊ก “ทำซ้ำทุกเดือน” = ตั้งเป็นรายจ่ายประจำด้วย)
+function dayForm() {
+  const future = calSel > todayIso(),
+    day = fromIso(calSel).getDate();
+  return `<form class="dayform" onsubmit="addDayTx(event)"><b>➕ เพิ่มรายการวันที่ ${fmtDay(calSel)}</b>
+ <div class="dayform-grid">
+ <select id="d-type" aria-label="ประเภท" ${future ? "disabled" : ""} onchange="const inc=this.value==='inc';$('#d-cat').disabled=inc;$('#d-rep').disabled=inc;if(inc)$('#d-rep').checked=false;toggleOther('d-cat','d-other')"><option value="exp">รายจ่าย</option><option value="inc">รายได้</option></select>
+ <select id="d-cat" aria-label="หมวดหมู่" onchange="toggleOther('d-cat','d-other')">${catOptions()}</select>${otherInput("d-other")}
+ <input id="d-note" maxlength="60" placeholder="รายละเอียด เช่น ข้าวกลางวัน" required>
+ <input id="d-amt" type="number" min="1" placeholder="จำนวนเงิน" required></div>
+ <label class="rep"><input type="checkbox" id="d-rep" ${future ? "checked disabled" : ""}> 🔁 ทำซ้ำทุกเดือน (รายจ่ายประจำทุกวันที่ ${day})</label>
+ ${future ? `<small class="muted">วันนี้ยังไม่ถึง จึงตั้งได้เฉพาะรายจ่ายประจำ</small>` : ""}
+ <button class="pri block">บันทึก</button></form>`;
+}
+function addDayTx(e) {
+  e.preventDefault();
+  const future = calSel > todayIso(),
+    t = future ? "exp" : $("#d-type").value,
+    c = t === "inc" ? "รายได้" : $("#d-cat").value,
+    other = readOther(c, "d-other");
+  if (other === null) return;
+  const n = $("#d-note").value.trim(),
+    a = Number($("#d-amt").value),
+    repeat = t === "exp" && (future || $("#d-rep").checked);
+  if (!future) {
+    tx.push({ date: calSel, t, c, ...(other ? { other } : {}), n, a });
+    sortTx();
+    if (t === "exp") spent[c] = (spent[c] || 0) + a;
+  }
+  if (repeat) {
+    const d = fromIso(calSel),
+      now = new Date(),
+      thisMonth = ym(now),
+      key = ym(d),
+      paid = [];
+    if (!future) paid.push(key); // งวดของวันที่เลือกจ่ายไปแล้วในรายการนี้
+    // เริ่มเดือนหน้า ถ้าวันจ่ายของเดือนนี้ผ่านไปแล้ว หรือเลือกวันในเดือนถัดไป
+    const passed = dueDay({ day: d.getDate() }, now.getFullYear(), now.getMonth()) < now.getDate();
+    if ((key < thisMonth && passed) || key > thisMonth) paid.push(thisMonth);
+    bills.push({ n, a, day: d.getDate(), c, other, note: "", paid: [...new Set(paid)] });
+  }
+  saveFinance();
+  render();
+  toast(
+    future
+      ? `ตั้ง “${n}” เป็นรายจ่ายประจำทุกวันที่ ${fromIso(calSel).getDate()} แล้ว`
+      : repeat
+        ? `บันทึก “${n}” และตั้งเป็นรายจ่ายประจำแล้ว`
+        : `บันทึก “${n}” แล้ว`,
+  );
 }
 function billsCard() {
   return `<div class="card" style="margin-top:16px"><h3>📌 รายจ่ายประจำ</h3>
- <form class="inl" onsubmit="addBill(event)"><input id="b-name" maxlength="40" placeholder="ชื่อรายการ" required>
- <input id="b-amt" type="number" min="1" placeholder="จำนวนเงิน" required><input id="b-day" type="number" min="1" max="31" placeholder="วันที่ (1-31)" aria-label="จ่ายทุกวันที่" required>
- <select id="b-cat" aria-label="หมวดหมู่" onchange="toggleOther('b-cat','b-other')">${catOptions()}</select>${otherInput("b-other")}
- <input id="b-note" maxlength="60" placeholder="รายละเอียด"><button class="pri">เพิ่ม</button></form>
+ ${bills.length ? "" : `<p class="muted">ยังไม่มีรายจ่ายประจำ ติ๊ก “ทำซ้ำทุกเดือน” ตอนเพิ่มรายการเพื่อสร้าง</p>`}
  ${bills
    .map((b, i) => {
      const nd = nextDue(b);
@@ -585,32 +633,6 @@ function selDay(ds) {
 function calNav(dir) {
   calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + dir, 1);
   rerenderCal();
-}
-function addBill(e) {
-  e.preventDefault();
-  const c = $("#b-cat").value,
-    other = readOther(c, "b-other");
-  if (other === null) return;
-  const day = Number($("#b-day").value),
-    now = new Date(),
-    bill = {
-      n: $("#b-name").value.trim(),
-      a: Number($("#b-amt").value),
-      day,
-      c,
-      other,
-      note: $("#b-note").value.trim(),
-      // วันที่จ่ายของเดือนนี้ผ่านไปแล้ว: เริ่มนับจากเดือนหน้า
-      paid: day < now.getDate() ? [ym(now)] : [],
-    };
-  bills.push(bill);
-  saveFinance();
-  render();
-  toast(
-    bill.paid.length
-      ? `เพิ่ม “${bill.n}” แล้ว เริ่มแจ้งเตือนเดือนหน้า`
-      : `เพิ่ม “${bill.n}” แล้ว`,
-  );
 }
 function payBill(i) {
   const b = bills[i],

@@ -11,16 +11,37 @@ const { seed } = require("../src/db/seed");
 const { createApp } = require("../src/app");
 const { todayIso, daysAgo, isoDate } = require("../src/utils/dates");
 
-let server, base;
+let server, base, repos;
+
+// npm test        → ทดสอบกับที่เก็บข้อมูลในหน่วยความจำ
+// npm run test:pg → ทดสอบกับ PostgreSQL จริง บนฐานข้อมูลแยก (<DB_NAME>_test) ไม่แตะข้อมูลจริง
+async function pgTestRepos() {
+  const config = require("../src/config");
+  const { Client } = require("pg");
+  const name = process.env.DB_TEST_NAME || `${config.pg.database}_test`;
+  const admin = new Client({ ...config.pg, database: "postgres" });
+  await admin.connect();
+  const exists = await admin.query("SELECT 1 FROM pg_database WHERE datname = $1", [name]);
+  if (!exists.rowCount) await admin.query(`CREATE DATABASE "${name.replace(/"/g, "")}"`);
+  await admin.end();
+  const { createPgRepositories } = require("../src/db/pgRepositories");
+  const r = createPgRepositories({ ...config.pg, database: name });
+  await r.migrate();
+  await r.reset();
+  return r;
+}
 
 before(async () => {
-  const repos = createRepositories(createStore(null));
+  repos = process.env.TEST_PG === "1" ? await pgTestRepos() : createRepositories(createStore(null));
   await seed(repos);
   server = createApp(repos).listen(0);
   await new Promise((r) => server.once("listening", r));
   base = `http://127.0.0.1:${server.address().port}/api`;
 });
-after(() => server.close());
+after(async () => {
+  server.close();
+  await repos.close();
+});
 
 async function call(method, path, { token, body } = {}) {
   const res = await fetch(base + path, {

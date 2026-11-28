@@ -29,6 +29,9 @@ function createApp(repos) {
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
     if (err.type === "entity.parse.failed") err = new HttpError(400, "รูปแบบ JSON ไม่ถูกต้อง");
+    // error จาก PostgreSQL: ข้อมูลซ้ำ (unique) → 409, ผิดเงื่อนไข CHECK/FK → 400
+    if (err.code === "23505") err = new HttpError(409, "ข้อมูลนี้มีอยู่แล้ว");
+    if (err.code === "23514" || err.code === "23503") err = new HttpError(400, "ข้อมูลไม่ถูกต้องตามเงื่อนไขของระบบ");
     const status = err.status || 500;
     if (status >= 500) console.error(err);
     res.status(status).json({

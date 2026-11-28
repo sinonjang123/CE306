@@ -2,7 +2,7 @@
 
 เว็บแอปพลิเคชันบันทึกรายรับ–รายจ่ายสำหรับนักเรียน/นักศึกษา ตั้งงบประมาณรายหมวด ติดตามเป้าหมายการออม และดูรายจ่ายบนปฏิทิน พร้อมระบบผู้ดูแล (Admin) สำหรับจัดการผู้ใช้และหมวดหมู่
 
-โครงสร้างแบบ **Full-Stack**: หน้าเว็บ (HTML/CSS/JS) ⇄ **REST API** (Node.js + Express, JWT, bcrypt) ⇄ ชั้นเก็บข้อมูล
+โครงสร้างแบบ **Full-Stack**: หน้าเว็บ (HTML/CSS/JS) ⇄ **REST API** (Node.js + Express, JWT, bcrypt) ⇄ **PostgreSQL**
 
 > Mini Project รายวิชา CE 306 — Web Application Development
 
@@ -31,13 +31,20 @@
 | Backend | Node.js + Express 5 (REST API แยก routes / middleware / repositories) |
 | ยืนยันตัวตน | JWT (`jsonwebtoken`) อายุ 2 ชั่วโมง, รหัสผ่าน hash ด้วย `bcryptjs` (10 rounds) |
 | ความปลอดภัย | HTTPS (self-signed) + redirect, Rate limit, Security headers / CSP, ตรวจข้อมูลฝั่งเซิร์ฟเวอร์ |
-| เก็บข้อมูล | ชั้น Repository (ตอนนี้ใช้ไฟล์ JSON ชั่วคราว ระหว่างย้ายไปฐานข้อมูลจริง) |
-| ทดสอบ | `node:test` ชุดทดสอบ API อัตโนมัติ 13 กรณี + Postman collection |
+| ฐานข้อมูล | PostgreSQL (`pg`) 8 ตาราง มี Foreign Key, CHECK, UNIQUE, Index และ Transaction ผ่านชั้น Repository |
+| ทดสอบ | `node:test` ชุดทดสอบ API อัตโนมัติ 13 กรณี (รันได้ทั้งกับ PostgreSQL และในหน่วยความจำ) + Postman collection |
 | อื่น ๆ | Google Fonts (Sarabun), canvas-confetti, VS Code, Chrome DevTools, Git / GitHub |
 
 ## วิธีติดตั้งและใช้งาน
 
-ต้องมี **Node.js 18 ขึ้นไป** ([nodejs.org](https://nodejs.org))
+ต้องมี **Node.js 18 ขึ้นไป** ([nodejs.org](https://nodejs.org)) และ **PostgreSQL**
+
+### ตั้งค่าฐานข้อมูล (ครั้งแรก)
+1. สร้าง database ชื่อ `StudentFinance` ใน pgAdmin (คลิกขวา Databases → Create → Database)
+2. คัดลอก `server/.env.example` เป็น `server/.env` แล้วใส่รหัสผ่าน PostgreSQL ที่ `DB_PASSWORD`
+3. เปิดเซิร์ฟเวอร์ (ด้านล่าง) ระบบจะ**สร้างตารางจาก `server/db/schema.sql` และใส่ข้อมูลตัวอย่างให้อัตโนมัติ**
+
+> ไม่มีไฟล์ `.env` → ระบบใช้ไฟล์ JSON ชั่วคราว (`server/data/db.json`) แทน เปิดดูได้โดยไม่ต้องมี PostgreSQL
 
 ### แบบง่าย (Windows)
 ดับเบิลคลิก `Project/start.bat` — ติดตั้งแพ็กเกจครั้งแรกให้อัตโนมัติ แล้วเปิด http://localhost:3000
@@ -55,7 +62,8 @@ npm start            # http://localhost:3000
 | `npm start` | เปิดเซิร์ฟเวอร์ที่ http://localhost:3000 (ครั้งแรกสร้างข้อมูลตัวอย่างให้) |
 | `npm run start:https` | เปิดแบบ HTTPS ที่ https://localhost:3443 และ redirect HTTP → HTTPS (ใบรับรอง self-signed เบราว์เซอร์จะเตือน กด “ดำเนินการต่อ”) |
 | `npm run seed` | ล้างข้อมูลทั้งหมดแล้วใส่ข้อมูลตัวอย่างใหม่ (ใช้ก่อนสาธิต) |
-| `npm test` | รันชุดทดสอบ API |
+| `npm test` | รันชุดทดสอบ API (ที่เก็บข้อมูลในหน่วยความจำ) |
+| `npm run test:pg` | รันชุดทดสอบเดียวกันกับ PostgreSQL จริง บนฐานข้อมูลแยก `StudentFinance_test` (ไม่แตะข้อมูลจริง) |
 
 > ⚠️ ต้องเปิดผ่านเซิร์ฟเวอร์เท่านั้น การดับเบิลคลิก `index.html` ตรง ๆ จะเรียก API ไม่ได้
 
@@ -101,8 +109,8 @@ npm start            # http://localhost:3000
  เบราว์เซอร์ (public/)                 เซิร์ฟเวอร์ (server/)                    ข้อมูล
 ┌──────────────────────┐  HTTPS/JSON  ┌─────────────────────────────┐        ┌──────────────┐
 │ login / register /   │  + JWT       │ Express                     │        │ Repository   │
-│ index.html, app.js   │ ───────────► │  middleware: security,      │ ─────► │ (ตอนนี้: JSON │
-│ fetch("/api/...")    │ ◄─────────── │  rate limit, auth (JWT/role)│ ◄───── │  ชั่วคราว)     │
+│ index.html, app.js   │ ───────────► │  middleware: security,      │ ─────► │      ↓       │
+│ fetch("/api/...")    │ ◄─────────── │  rate limit, auth (JWT/role)│ ◄───── │  PostgreSQL  │
 └──────────────────────┘  {data}/     │  routes: auth, finance,     │        └──────────────┘
                           {error}     │  categories, admin          │
                                       └─────────────────────────────┘
@@ -123,13 +131,35 @@ Project/
 │   │   ├── config.js
 │   │   ├── middleware/       auth.js (JWT, สิทธิ์), security.js (rate limit, headers)
 │   │   ├── routes/           auth.js, finance.js, admin.js
-│   │   ├── db/               repositories.js (ชั้นเข้าถึงข้อมูล), store.js, seed.js, reset.js
+│   │   ├── db/               pgRepositories.js (PostgreSQL), repositories.js + store.js (JSON สำรอง),
+│   │   │                     index.js (เลือกที่เก็บข้อมูล), seed.js, reset.js
 │   │   └── utils/            validate.js, dates.js
+│   ├── db/schema.sql         โครงสร้างตาราง PostgreSQL
+│   ├── .env.example          ตัวอย่างการตั้งค่าฐานข้อมูล
 │   ├── test/api.test.js      ชุดทดสอบ API
 │   └── postman/              Postman collection
 ├── screenshots/
 └── presentation/             สไลด์ (.pptx / .pdf)
 ```
+
+## ฐานข้อมูล (PostgreSQL)
+
+ไฟล์ `server/db/schema.sql` — 8 ตาราง ผู้ใช้ 1 คน มีได้หลายรายการในทุกตาราง (1 : N)
+
+| ตาราง | เก็บอะไร | ข้อกำหนดสำคัญ |
+|---|---|---|
+| `users` | ผู้ใช้ บทบาท สถานะ | `username` UNIQUE + CHECK รูปแบบ, `email` UNIQUE, `role` CHECK student/admin, เก็บ `password_hash` (bcrypt) |
+| `categories` | หมวดหมู่ งบเริ่มต้น คำอธิบาย | `name` UNIQUE, `default_budget` ≥ 0 |
+| `budgets` | งบของผู้ใช้แต่ละหมวด | UNIQUE (`user_id`, `category`), FK → categories ลบหมวดแล้วงบหายตาม |
+| `transactions` | รายรับ–รายจ่าย | `type` CHECK income/expense, `amount` > 0, Index (`user_id`, `date`) |
+| `goals` | เป้าหมายการออม | `target` > 0, CHECK `current` ≤ `target` (ออมเกินเป้าไม่ได้) |
+| `bills` | รายจ่ายประจำ | `day` 1–31 |
+| `bill_payments` | งวดที่จ่ายแล้ว | PRIMARY KEY (`bill_id`, `month`) จ่ายงวดเดิมซ้ำไม่ได้ |
+| `logs` | Audit Log | — |
+
+- ทุกตารางที่เป็นของผู้ใช้มี `user_id` REFERENCES `users` **ON DELETE CASCADE**
+- ทุกคำสั่ง SQL ใช้ **Parameterized query** (`$1, $2`) กัน SQL Injection
+- การจ่ายรายจ่ายประจำ (บันทึกงวด + สร้างรายจ่าย) ทำใน **Transaction** `BEGIN … COMMIT / ROLLBACK`
 
 ## REST API
 
@@ -177,7 +207,7 @@ Project/
 ```bash
 cd server && npm test
 ```
-ทดสอบ 13 กรณีผ่านทั้งหมด เช่น login ผิด (401), ไม่มี token (401), นักเรียนเรียก API แอดมิน (403), สมัครชื่อซ้ำ (409), วันที่ผิด/ล่วงหน้า (400), หมวด “อื่น ๆ” ไม่ระบุ (400), ลบข้อมูลของผู้อื่น (404), เติมเงินเกินเป้า (400) และเติมเป้าที่ครบแล้ว (409), จ่ายบิลงวดเดิมซ้ำ (409), บัญชีถูกระงับ (403), login ถี่เกิน (429)
+ทดสอบ 13 กรณีผ่านทั้งหมดทั้งในหน่วยความจำและกับ PostgreSQL จริง (`npm run test:pg`) เช่น login ผิด (401), ไม่มี token (401), นักเรียนเรียก API แอดมิน (403), สมัครชื่อซ้ำ (409), วันที่ผิด/ล่วงหน้า (400), หมวด “อื่น ๆ” ไม่ระบุ (400), ลบข้อมูลของผู้อื่น (404), เติมเงินเกินเป้า (400) และเติมเป้าที่ครบแล้ว (409), จ่ายบิลงวดเดิมซ้ำ (409), บัญชีถูกระงับ (403), login ถี่เกิน (429)
 
 ## ภาพหน้าจอ
 
@@ -207,7 +237,6 @@ cd server && npm test
 
 ## ข้อจำกัดและแนวทางปรับปรุง
 
-- **ฐานข้อมูล:** ตอนนี้ใช้ไฟล์ JSON ชั่วคราว (`server/data/db.json`) ผ่านชั้น Repository กำลังย้ายไปฐานข้อมูลจริง โดยแก้เฉพาะ `server/src/db/repositories.js`
 - **CSP ยังอนุญาต inline script** เพราะหน้าเว็บใช้ `onclick` ใน HTML → ย้ายไปใช้ `addEventListener` แล้วปิด `'unsafe-inline'`
 - **HTTPS ใช้ใบรับรอง self-signed** → deploy บนโฮสต์จริงพร้อมใบรับรอง Let's Encrypt
 - **Rate limit เก็บในหน่วยความจำ** รีเซ็ตเมื่อรีสตาร์ตเซิร์ฟเวอร์

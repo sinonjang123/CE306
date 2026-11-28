@@ -150,7 +150,7 @@ function financeRoutes(repos) {
     const month = (req.body || {}).month;
     if (!isMonthKey(month)) throw v.bad("ต้องระบุเดือนที่จ่าย (YYYY-MM)");
     if (bill.paidMonths.includes(month)) throw new v.HttpError(409, "งวดนี้จ่ายไปแล้ว");
-    const tx = await repos.transactions.create({
+    const result = await repos.bills.pay(bill, month, {
       userId: req.user.id,
       date: todayIso(),
       type: "expense",
@@ -159,8 +159,7 @@ function financeRoutes(repos) {
       note: `${bill.name} (รายจ่ายประจำ)`,
       amount: bill.amount,
     });
-    const updated = await repos.bills.update(bill.id, { paidMonths: [...bill.paidMonths, month] });
-    res.json({ data: { bill: omitUser(updated), transaction: omitUser(tx) } });
+    res.json({ data: { bill: omitUser(result.bill), transaction: omitUser(result.transaction) } });
   });
 
   router.delete("/bills/:id", async (req, res) => {

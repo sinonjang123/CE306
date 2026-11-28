@@ -4,15 +4,15 @@ const path = require("path");
 const http = require("http");
 const https = require("https");
 const config = require("./config");
-const { createStore } = require("./db/store");
-const { createRepositories } = require("./db/repositories");
+const { createRepos } = require("./db");
 const { seed } = require("./db/seed");
 const { createApp } = require("./app");
 
 async function main() {
-  const store = createStore(config.dataFile);
-  const repos = createRepositories(store);
-  if (store.isEmpty()) {
+  const { repos, label } = createRepos();
+  console.log(`ที่เก็บข้อมูล: ${label}`);
+  await repos.migrate(); // PostgreSQL: สร้างตารางถ้ายังไม่มี
+  if (await repos.isEmpty()) {
     console.log("ยังไม่มีข้อมูล — สร้างข้อมูลตัวอย่าง...");
     await seed(repos);
   }
@@ -57,6 +57,9 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(err);
+  if (err.code === "28P01") console.error("เชื่อมต่อ PostgreSQL ไม่ได้: รหัสผ่านผิด — ตรวจ DB_PASSWORD ใน server/.env");
+  else if (err.code === "3D000") console.error("ไม่พบฐานข้อมูล — ตรวจ DB_NAME ใน server/.env");
+  else if (err.code === "ECONNREFUSED") console.error("เชื่อมต่อ PostgreSQL ไม่ได้ — เปิด PostgreSQL หรือยัง? ตรวจ DB_HOST / DB_PORT");
+  else console.error(err);
   process.exit(1);
 });

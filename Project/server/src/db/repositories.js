@@ -68,6 +68,12 @@ function createRepositories(store) {
     findForUser: async (id, userId) => t("bills").find((b) => b.id === id && b.userId === userId),
     create: async (bill) => t("bills").insert({ paidMonths: [], note: "", other: "", ...bill }),
     update: async (id, patch) => t("bills").update(id, patch),
+    // จ่ายงวด: บันทึกงวด + สร้างรายจ่าย
+    async pay(bill, month, tx) {
+      const transaction = await transactions.create(tx);
+      const updated = t("bills").update(bill.id, { paidMonths: [...bill.paidMonths, month] });
+      return { bill: updated, transaction };
+    },
     remove: async (id) => t("bills").remove(id),
   };
 
@@ -80,7 +86,13 @@ function createRepositories(store) {
     add: async (username, action) => t("logs").insert({ at: nowIso(), username, action }),
   };
 
-  return { users, categories, budgets, transactions, goals, bills, logs };
+  return {
+    users, categories, budgets, transactions, goals, bills, logs,
+    migrate: async () => {},
+    reset: async () => store.reset(),
+    isEmpty: async () => store.isEmpty(),
+    close: async () => {},
+  };
 }
 
 module.exports = { createRepositories };

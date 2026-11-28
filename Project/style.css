@@ -1068,3 +1068,201 @@ nav button.on .ni {
 .empty .pri {
   margin-top: 8px;
 }
+
+/* ---- รายละเอียด / หมายเหตุ ---- */
+.note {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin: 2px 0 6px;
+}
+.warn {
+  color: var(--warn);
+}
+
+/* ---- แจ้งเตือนรายจ่ายประจำ ---- */
+.remind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 16px 0 0;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: rgba(245, 165, 36, 0.14);
+  font-size: 14px;
+}
+.remind span {
+  background: var(--card);
+  padding: 3px 10px;
+  border-radius: 99px;
+  font-size: 13px;
+}
+.remind span.late {
+  color: var(--exp);
+  font-weight: 600;
+}
+.remind .sm {
+  margin-left: auto;
+}
+#cal > .remind {
+  margin: 0 0 16px;
+}
+
+/* ---- ปฏิทิน ---- */
+.calwrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+  align-items: start;
+}
+.cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  font-size: 16px;
+}
+.cal {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.cal .wd {
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  padding-bottom: 2px;
+}
+.day {
+  min-height: 78px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.day:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(12, 122, 59, 0.14);
+}
+.day .dn {
+  font-weight: 600;
+  font-size: 13px;
+}
+.day .amt {
+  font-size: 11px;
+  font-weight: 600;
+}
+.day.l1 {
+  background: rgba(18, 161, 80, 0.12);
+}
+.day.l2 {
+  background: rgba(18, 161, 80, 0.34);
+}
+.day.over {
+  background: rgba(217, 54, 62, 0.18);
+  border-color: rgba(217, 54, 62, 0.45);
+}
+.day.over .amt {
+  color: var(--exp);
+}
+.day.future {
+  opacity: 0.6;
+}
+.day.today {
+  border: 2px solid var(--pri);
+}
+.day.sel {
+  outline: 3px solid rgba(18, 161, 80, 0.35);
+  outline-offset: 1px;
+}
+.chip {
+  display: block;
+  max-width: 100%;
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: rgba(245, 165, 36, 0.22);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chip.paid {
+  background: rgba(18, 161, 80, 0.16);
+  color: var(--inc);
+}
+.cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 12px;
+}
+.cal-legend .lv {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+.cal-legend .lv.l1 {
+  background: rgba(18, 161, 80, 0.12);
+}
+.cal-legend .lv.l2 {
+  background: rgba(18, 161, 80, 0.34);
+}
+.cal-legend .lv.over {
+  background: rgba(217, 54, 62, 0.18);
+}
+.day-total {
+  padding-top: 10px;
+}
+.bill .bill-r {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.bill .sm {
+  white-space: nowrap;
+}
+
+@media (max-width: 960px) {
+  .calwrap {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 560px) {
+  .cal {
+    gap: 3px;
+  }
+  .day {
+    min-height: 52px;
+    padding: 4px;
+  }
+  .day .amt {
+    font-size: 9px;
+  }
+  .chip {
+    font-size: 0;
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--warn);
+  }
+  .chip.paid {
+    background: var(--pri);
+  }
+}

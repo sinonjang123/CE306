@@ -369,10 +369,11 @@ function sDash() {
       })
       .join(",");
   const saved = goals.reduce((s, x) => s + x.cur, 0);
-  return `<div class="hero"><div><small>ยอดเงินคงเหลือ</small><b ${countAttr(inc - out, "฿")}>฿${fmt(inc - out)}</b><span class="acct">บัญชีออมทรัพย์ •••• 4821</span></div>
+  return `<div class="dash-top"><div class="dash-main"><div class="hero"><div><small>ยอดเงินคงเหลือ</small><b ${countAttr(inc - out, "฿")}>฿${fmt(inc - out)}</b><span class="acct">บัญชีออมทรัพย์ •••• 4821</span></div>
  <div class="side"><div>รายได้เดือนนี้<b ${countAttr(inc, "฿")}>฿${fmt(inc)}</b></div><div>รายจ่ายเดือนนี้<b ${countAttr(out, "฿")}>฿${fmt(out)}</b></div><div>เงินออมสะสม<b ${countAttr(saved, "฿")}>฿${fmt(saved)}</b></div></div></div>
  ${remindHtml(true)}
- <div class="qgrid"><button onclick="go('tx')"><span class="ic">➕</span>บันทึกรายการ</button><button onclick="go('cal')"><span class="ic">📅</span>ปฏิทิน</button><button onclick="go('bud')"><span class="ic">🎯</span>ตั้งงบประมาณ</button><button onclick="go('goal')"><span class="ic">🐷</span>เป้าหมายออม</button></div>
+ <div class="qgrid"><button onclick="go('tx')"><span class="ic">➕</span>บันทึกรายการ</button><button onclick="go('cal')"><span class="ic">📅</span>ปฏิทิน</button><button onclick="go('bud')"><span class="ic">🎯</span>ตั้งงบประมาณ</button><button onclick="go('goal')"><span class="ic">🐷</span>เป้าหมายออม</button></div></div>
+ ${miniCal()}</div>
  <div class="grid g2"><div class="card"><h3>📈 รายจ่าย 7 วันล่าสุด (บาท)</h3><div class="bars">${week.map((v, i) => `<div><i style="height:${(v / mx) * 125}px;--i:${i}"></i>${wd[i]}<br>${v}</div>`).join("")}</div></div>
  <div class="card"><h3>🥧 สัดส่วนรายจ่ายตามหมวดหมู่</h3><div class="donutwrap"><div class="donut" style="background:conic-gradient(${g})"></div><div class="legend">${keys.map((k, i) => `<div><span style="background:${colors[i % 6]}"></span>${escapeHtml(k)} ฿${fmt(spent[k])}</div>`).join("")}</div></div></div></div>
  <div class="tip"><b>💡 ข้อแนะนำทางการเงิน (AI)</b><br>ค่าอาหารเดือนนี้ใช้ไปแล้วกว่า 80% ของงบ แนะนำลดการสั่งเดลิเวอรี่ 2 ครั้งต่อสัปดาห์ จะประหยัดได้ราว 400 บาท</div>`;
@@ -467,28 +468,64 @@ function remindHtml(withLink) {
     .map((x) => `<span class="${x.days < 0 ? "late" : ""}">${escapeHtml(x.b.n)} ฿${fmt(x.b.a)} · ${dueText(x.days)}</span>`)
     .join("")}${withLink ? `<button class="sm" onclick="go('cal')">ดูในปฏิทิน</button>` : ""}</div>`;
 }
+// รายจ่ายรายวันของเดือน และระดับสี (ใช้ทั้งปฏิทินใหญ่และปฏิทินเล็ก)
+const dailyLimit = (y, m) =>
+  Object.values(budget).reduce((s, v) => s + v, 0) / daysIn(y, m);
+function spendByDay(key) {
+  const byDay = {};
+  tx.forEach((x) => {
+    if (x.t === "exp" && x.date && x.date.startsWith(key))
+      byDay[x.date] = (byDay[x.date] || 0) + x.a;
+  });
+  return byDay;
+}
+const heatLevel = (amt, limit) =>
+  !amt ? "" : amt <= limit * 0.5 ? "l1" : amt <= limit ? "l2" : "over";
+const WD = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
+function miniCal() {
+  const now = new Date(),
+    y = now.getFullYear(),
+    m = now.getMonth(),
+    key = ym(now),
+    today = todayIso(),
+    limit = dailyLimit(y, m),
+    byDay = spendByDay(key);
+  let cells = WD.map((w) => `<span class="mwd">${w}</span>`).join("");
+  cells += `<span></span>`.repeat(new Date(y, m, 1).getDay());
+  for (let d = 1; d <= daysIn(y, m); d++) {
+    const ds = `${key}-${pad(d)}`,
+      amt = byDay[ds] || 0,
+      bill = bills.some((b) => dueDay(b, y, m) === d && !b.paid.includes(key));
+    cells += `<button class="mday ${heatLevel(amt, limit)}${ds === today ? " today" : ""}" onclick="openDay('${ds}')" title="${fmtDay(ds)}${amt ? ` · รายจ่าย ฿${fmt(amt)}` : ""}${bill ? " · มีรายจ่ายประจำ" : ""}">${d}${bill ? "<i></i>" : ""}</button>`;
+  }
+  return `<div class="card minical"><div class="row mhead"><h3>📅 ${now.toLocaleDateString("th-TH", { month: "long", year: "numeric" })}</h3><button class="sm" onclick="go('cal')">ดูทั้งหมด</button></div>
+ <div class="mgrid">${cells}</div>
+ <div class="mlegend"><span><b class="lv l1"></b>น้อย</span><span><b class="lv l2"></b>ใกล้งบ</span><span><b class="lv over"></b>เกินงบ</span><span><i></i>ครบกำหนดจ่าย</span></div></div>`;
+}
+// คลิกวันในปฏิทินเล็ก → เปิดหน้าปฏิทินที่วันนั้น
+function openDay(ds) {
+  const d = fromIso(ds);
+  calSel = ds;
+  calMonth = new Date(d.getFullYear(), d.getMonth(), 1);
+  rerenderCal();
+  go("cal");
+}
 function sCal() {
   const y = calMonth.getFullYear(),
     m = calMonth.getMonth(),
     n = daysIn(y, m),
     key = ym(calMonth),
     today = todayIso(),
-    limit = Object.values(budget).reduce((s, v) => s + v, 0) / n,
-    byDay = {};
-  tx.forEach((x) => {
-    if (x.t === "exp" && x.date && x.date.startsWith(key))
-      byDay[x.date] = (byDay[x.date] || 0) + x.a;
-  });
+    limit = dailyLimit(y, m),
+    byDay = spendByDay(key);
   const monthOut = Object.values(byDay).reduce((s, v) => s + v, 0),
     overDays = Object.values(byDay).filter((v) => v > limit).length;
-  let cells = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"]
-    .map((w) => `<div class="wd">${w}</div>`)
-    .join("");
+  let cells = WD.map((w) => `<div class="wd">${w}</div>`).join("");
   cells += `<div></div>`.repeat(new Date(y, m, 1).getDay());
   for (let d = 1; d <= n; d++) {
     const ds = `${key}-${pad(d)}`,
       amt = byDay[ds] || 0,
-      lvl = !amt ? "" : amt <= limit * 0.5 ? "l1" : amt <= limit ? "l2" : "over",
+      lvl = heatLevel(amt, limit),
       chips = bills
         .filter((b) => dueDay(b, y, m) === d)
         .map((b) => {

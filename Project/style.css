@@ -1266,3 +1266,119 @@ nav button.on .ni {
     background: var(--pri);
   }
 }
+
+/* ---- ปฏิทินเล็กหน้าแรก (มุมขวา) ---- */
+.dash-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 16px;
+  align-items: start;
+}
+.dash-main {
+  min-width: 0;
+}
+.dash-main > .remind {
+  margin-top: 16px;
+}
+.minical {
+  padding: 16px;
+}
+.minical .mhead {
+  align-items: center;
+  margin-bottom: 10px;
+}
+.minical h3 {
+  margin: 0;
+}
+.mgrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.mwd {
+  text-align: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+.mday {
+  position: relative;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+.mday:hover {
+  transform: scale(1.12);
+  z-index: 1;
+}
+.mday.l1,
+.mlegend .lv.l1 {
+  background: rgba(18, 161, 80, 0.12);
+}
+.mday.l2,
+.mlegend .lv.l2 {
+  background: rgba(18, 161, 80, 0.34);
+}
+.mday.over,
+.mlegend .lv.over {
+  background: rgba(217, 54, 62, 0.18);
+}
+.mday.over {
+  color: var(--exp);
+  font-weight: 600;
+}
+.mday.today {
+  border: 2px solid var(--pri);
+  font-weight: 700;
+}
+.mday i,
+.mlegend i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+.mday i {
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.mlegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.mlegend span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.mlegend .lv {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.mlegend i {
+  display: inline-block;
+}
+
+@media (max-width: 1100px) {
+  .dash-top {
+    grid-template-columns: 1fr;
+  }
+  .minical {
+    max-width: 420px;
+  }
+}

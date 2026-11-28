@@ -27,6 +27,7 @@ const NAV = {
     ["tx", "ธุรกรรม", "🧾"],
     ["bud", "งบประมาณ", "🎯"],
     ["goal", "เป้าหมายการออม", "🐷"],
+    ["ach", "ความสำเร็จ", "🏆"],
   ],
   admin: [
     ["a-dash", "ภาพรวมระบบ", "📊"],
@@ -314,12 +315,35 @@ function sGoal() {
   return `<div class="card"><h3>➕ เพิ่มเป้าหมายการออม</h3><form class="inl" onsubmit="addSavingsGoal(event)">
  <input id="goal-name" placeholder="ชื่อเป้าหมาย" required><input id="goal-target" type="number" min="1" step="1" placeholder="ยอดเงินเป้าหมาย (บาท)" required>
  <button class="pri">เพิ่มเป้าหมาย</button></form></div>
- <div class="grid g2">${goals
-   .map((x, index) => {
-     const p = Math.round((x.cur / x.tar) * 100);
-     return `<div class="card"><h3>${x.i} ${escapeHtml(x.n)}</h3><div class="row"><span>ออมแล้ว ฿${fmt(x.cur)}</span><span>เป้าหมาย ฿${fmt(x.tar)}</span></div>${bar(x.cur, x.tar, true)}<small>${x.cur >= x.tar ? "🎉 ครบเป้าหมายแล้ว" : `สำเร็จ ${p}%`}</small>
- <form class="inl contribution-form" onsubmit="addSavings(event, ${index})"><input type="number" min="1" step="1" placeholder="จำนวนเงินที่ต้องการเติม" aria-label="จำนวนเงินที่ต้องการเติม" required><button class="pri">เติมเงิน</button></form></div>`;
-   })
+ ${
+   goals.some((x) => !isDone(x))
+     ? `<div class="grid g2">${goals
+         .map((x, index) => {
+           if (isDone(x)) return ""; // ครบแล้วย้ายไปหน้าความสำเร็จ
+           const p = Math.round((x.cur / x.tar) * 100),
+             left = x.tar - x.cur;
+           return `<div class="card"><h3>${x.i} ${escapeHtml(x.n)}</h3><div class="row"><span>ออมแล้ว ฿${fmt(x.cur)}</span><span>เป้าหมาย ฿${fmt(x.tar)}</span></div>${bar(x.cur, x.tar, true)}<div class="row"><small>สำเร็จ ${p}%</small><small>ขาดอีก ฿${fmt(left)}</small></div>
+ <form class="inl contribution-form" onsubmit="addSavings(event, ${index})"><input type="number" min="1" max="${left}" step="1" placeholder="เติมได้สูงสุด ฿${fmt(left)}" aria-label="จำนวนเงินที่ต้องการเติม" required><button class="pri">เติมเงิน</button></form></div>`;
+         })
+         .join("")}</div>`
+     : `<div class="card empty"><span class="big">🐷</span><b>ยังไม่มีเป้าหมายที่กำลังออม</b><small>เพิ่มเป้าหมายใหม่ด้านบนเพื่อเริ่มออมเงิน</small></div>`
+ }`;
+}
+const isDone = (goal) => goal.cur >= goal.tar;
+function sAch() {
+  const done = goals.filter(isDone),
+    total = done.reduce((s, x) => s + x.tar, 0);
+  if (!done.length) {
+    return `<div class="card empty"><span class="big">🏆</span><b>ยังไม่มีเป้าหมายที่สำเร็จ</b><small>ออมเงินให้ครบเป้าหมาย แล้วถ้วยรางวัลจะมาอยู่ที่นี่</small><button class="pri" onclick="go('goal')">ไปที่เป้าหมายการออม</button></div>`;
+  }
+  return `<div class="grid g4" style="margin-top:0">
+ <div class="card kpi"><span class="ic">🏆</span><div><small>เป้าหมายที่สำเร็จ</small><br><b ${countAttr(done.length)}>${done.length}</b></div></div>
+ <div class="card kpi"><span class="ic">💰</span><div><small>ยอดออมที่ทำสำเร็จ</small><br><b ${countAttr(total, "฿")}>฿${fmt(total)}</b></div></div></div>
+ <div class="grid g3">${done
+   .map(
+     (x) => `<div class="card trophy"><div class="medal">${x.i}</div><h3>${escapeHtml(x.n)}</h3>
+ <b>฿${fmt(x.tar)}</b><span class="st ok">✔ สำเร็จ 100%</span><small>${x.done ? `ทำสำเร็จเมื่อ ${escapeHtml(x.done)}` : "ทำสำเร็จแล้ว"}</small></div>`,
+   )
    .join("")}</div>`;
 }
 function setBudget(e) {
@@ -345,12 +369,19 @@ function addSavingsGoal(e) {
 function addSavings(e, index) {
   e.preventDefault();
   const amount = Number(e.currentTarget.querySelector("input").value),
-    goal = goals[index],
-    wasBelow = goal.cur < goal.tar;
+    goal = goals[index];
+  if (!goal || isDone(goal)) return toast("เป้าหมายนี้ออมครบแล้ว เติมเงินเพิ่มไม่ได้");
+  const left = goal.tar - goal.cur;
+  if (!(amount > 0)) return toast("กรุณาใส่จำนวนเงินมากกว่า 0");
+  if (amount > left) return toast(`เติมได้สูงสุด ฿${fmt(left)} เท่านั้น`);
   goal.cur += amount;
+  if (isDone(goal)) {
+    goal.done = new Date().toLocaleDateString("th-TH", { dateStyle: "medium" });
+  }
   saveFinance();
   render();
-  if (wasBelow && goal.cur >= goal.tar) {
+  if (isDone(goal)) {
+    go("ach");
     celebrate();
     toast(`🎉 ยินดีด้วย! ออมครบเป้าหมาย “${goal.n}” แล้ว`);
   } else {
@@ -499,6 +530,7 @@ function render() {
     tx: sTx,
     bud: sBud,
     goal: sGoal,
+    ach: sAch,
     "a-dash": aDash,
     "a-users": aUsers,
     "a-cats": aCats,

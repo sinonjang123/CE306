@@ -372,7 +372,7 @@ function sDash() {
   return `<div class="dash-top"><div class="dash-main"><div class="hero"><div><small>ยอดเงินคงเหลือ</small><b ${countAttr(inc - out, "฿")}>฿${fmt(inc - out)}</b><span class="acct">บัญชีออมทรัพย์ •••• 4821</span></div>
  <div class="side"><div>รายได้เดือนนี้<b ${countAttr(inc, "฿")}>฿${fmt(inc)}</b></div><div>รายจ่ายเดือนนี้<b ${countAttr(out, "฿")}>฿${fmt(out)}</b></div><div>เงินออมสะสม<b ${countAttr(saved, "฿")}>฿${fmt(saved)}</b></div></div></div>
  ${remindHtml(true)}
- <div class="qgrid"><button onclick="go('tx')"><span class="ic">➕</span>บันทึกรายการ</button><button onclick="go('cal')"><span class="ic">📅</span>ปฏิทิน</button><button onclick="go('bud')"><span class="ic">🎯</span>ตั้งงบประมาณ</button><button onclick="go('goal')"><span class="ic">🐷</span>เป้าหมายออม</button></div></div>
+ <div class="qgrid"><button onclick="go('tx')"><span class="ic">➕</span>บันทึกรายการ</button><button onclick="go('bud')"><span class="ic">🎯</span>ตั้งงบประมาณ</button><button onclick="go('goal')"><span class="ic">🐷</span>เป้าหมายออม</button></div></div>
  ${miniCal()}</div>
  <div class="grid g2"><div class="card"><h3>📈 รายจ่าย 7 วันล่าสุด (บาท)</h3><div class="bars">${week.map((v, i) => `<div><i style="height:${(v / mx) * 125}px;--i:${i}"></i>${wd[i]}<br>${v}</div>`).join("")}</div></div>
  <div class="card"><h3>🥧 สัดส่วนรายจ่ายตามหมวดหมู่</h3><div class="donutwrap"><div class="donut" style="background:conic-gradient(${g})"></div><div class="legend">${keys.map((k, i) => `<div><span style="background:${colors[i % 6]}"></span>${escapeHtml(k)} ฿${fmt(spent[k])}</div>`).join("")}</div></div></div></div>
